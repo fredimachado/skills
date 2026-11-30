@@ -48,6 +48,11 @@ behavior changed, the reviewer searches the repository for everything that uses 
 Scale is judged against the expected load, so a race that only many users at once can
 hit is no finding in a script one person runs.
 
+A reviewer does not trust memory for what a library, a command or the platform does. It
+checks on the installed version, and what it cannot check it lists as not covered. A
+fix that does not say how its cause was shown, or a speed claim with no number before
+and after, is a `should-fix`.
+
 The same loop also reviews a plan or a document before anything is built from it.
 
 ## How it connects

@@ -44,6 +44,14 @@ Read <absolute path to plan/references/sketches.md> and follow it.
 5. Slice order, dependencies, and which slices could run in parallel.
 6. Risks, open decisions that could change the plan, and what is out of
    scope.
+7. Claims the plan rests on that reading the repository does not settle:
+   what a library, a command, the platform or an outside service does, how
+   the code behaves when it runs, and for a fix, the cause. Check each one
+   you can: run it, or read the installed version's source or docs. Mark it
+   **checked**, with the command or `path:line` and what it showed, or
+   **unchecked**, with the slice that checks it. That slice starts with the
+   check and tells the coder to stop and report if it fails. Write "none"
+   only when the plan rests on no such claim.
 
 Mark types, signatures and observable behavior **binding**, bodies
 **illustrative**, and every symbol the plan introduces **new**. Every path

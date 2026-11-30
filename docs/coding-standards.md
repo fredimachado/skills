@@ -31,6 +31,10 @@ The standards come in three parts.
   loss, security, accessibility, or a layer the surrounding code goes through.
 - Before writing, list every place the change must reach: callers, tests, fixtures,
   config, exports, docs.
+- When the change depends on what a library, a command or the platform does, check it on
+  the installed version instead of trusting memory. A change made for speed or size
+  comes with the number before and after. The check stays small: one command, not a new
+  benchmark.
 - Get the data shape right before writing the logic.
 - Write the failing test first, and see it fail for the reason you expect.
 - Take complexity out before adding anything.
@@ -40,8 +44,10 @@ The standards come in three parts.
 
 **Then make it right.**
 
-- Reproduce a bug and fix its cause. Search for every caller of the function first, and
-  fix a shared fault once in the shared code. A guard that hides the crash is not a fix.
+- Reproduce a bug, show its cause, then fix it. To show the cause, change the one thing
+  you suspect and watch the failure go away and come back. Search for every caller of
+  the function first, and fix a shared fault once in the shared code. A guard that hides
+  the crash is not a fix.
 - A test that fails only sometimes is a bug.
 - Test what the user of the code would see, not how the code is built inside.
 - To refactor, pin the behavior, change the structure, then prove the behavior did not

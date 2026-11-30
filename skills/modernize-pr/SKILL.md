@@ -52,6 +52,15 @@ Overlapping lines are the smallest part of it. Ask:
   thing?
 - Is the benefit still worth the cost of keeping the code?
 
+Do not answer the first question from the log alone. When the PR carries a
+test or a reproduction of its problem, run it on the base without the PR's
+change: in a worktree at `origin/<base>`, take only the test files from the
+PR's head (`git checkout <head SHA> -- <test paths>`). Passing there shows
+the base already solves the problem. Failing there shows it does not,
+whatever a merged PR's title says. A test that cannot build or run without
+the PR's code shows neither. If there is no such test, or it cannot run,
+say so and report the answer as read, not run.
+
 ## 3. Decide before you push
 
 | Disposition | When | Then |

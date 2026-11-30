@@ -85,6 +85,12 @@ task file links it there.
 5. Slice order, dependencies, and which slices could run in parallel.
 6. Risks, open decisions that could change the plan, and what is out of
    scope.
+7. Claims the plan rests on that reading the repository does not settle:
+   what a library, a command, the platform or an outside service does, how
+   the code behaves when it runs, and for a fix, the cause. Each is marked
+   **checked**, with the command or `path:line` and what it showed, or
+   **unchecked**, with the slice that checks it. That slice starts with the
+   check and tells the coder to stop and report if it fails.
 
 Sketches and slicing follow `references/sketches.md`.
 
@@ -106,6 +112,9 @@ Run by the caller, never by the planner. Accept the plan only if:
 - every path and every symbol not marked **new** exists in the repository.
   Check each with a search (`git grep`, a file search), not by reading or
   from memory, and list what you searched.
+- every claim under item 7 is marked. A checked one names its command or
+  `path:line` and what it showed. An unchecked one names a slice, and that
+  slice starts with the check.
 
 Record the gate result line by line.
 

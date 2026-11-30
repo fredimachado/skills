@@ -29,10 +29,15 @@ against the real code.
    before adding anything, and the work cut into slices. Each slice lists its data shapes,
    signatures, what else it must reach (the callers, tests and fixtures that use what it
    changes), the tests to write first, a place in the existing code to imitate, and how
-   the result will be seen working in the real application.
+   the result will be seen working in the real application. The plan also lists the
+   claims it rests on that reading the code cannot settle: what a library or an outside
+   service does, how the code behaves when it runs, the cause of a bug. Each is marked
+   checked, with what showed it, or unchecked. An unchecked claim names a slice, and that
+   slice starts with the check.
 5. **Gate.** The caller runs a checklist. Can each criterion be checked? Is every hard
    problem addressed instead of postponed? Does every file and function the plan names
-   exist? That last one is checked by searching the repository, not from memory.
+   exist? That one is checked by searching the repository, not from memory. Is every
+   claim marked, and does every unchecked one have its check at the start of a slice?
 6. **Revise once.** A failed gate goes back to the same planner one time. If it fails
    again, the skill stops and shows you the gaps. No coding starts.
 7. **Review against the code.** The gate shows the plan is complete. It does not show the

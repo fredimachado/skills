@@ -62,6 +62,7 @@ report what you saw. If a scenario cannot be driven, say so instead of skipping 
 ## If the sketch does not fit reality
 Small deviations: make them and list them in your report with the reason.
 A deviation that changes a data shape, a public signature, or the behavior described here: stop and report instead of improvising.
+A check the plan puts at the start of this slice comes before any code. If it fails, stop and report what you ran and what it showed instead of building on the claim.
 
 ## Report back
 Summary · commit SHAs · files changed · tests run and their results · scenarios driven in

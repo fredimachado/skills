@@ -41,9 +41,13 @@ tests that cover them. When a signature, a return value, a name or a
 behavior changed, search the repository for everything that uses it:
 callers, tests, fixtures, config. A change can break code it does not touch,
 and that is a finding. Never cite a line, a call site or a behavior you have
-not read, and label an inference as one. Check the intent and the caller's
-check results against the code like any other claim. Finding nothing is a
-valid result: do not raise findings to look thorough.
+not read, and label an inference as one. What a library, a command or the
+platform does is checked the same way, whether the claim is yours or the
+author's: on the installed version, by running it or by reading its source
+or docs. Where your route cannot do that, list it under Not covered. Check
+the intent and the caller's check results against the code like any other
+claim. Finding nothing is a valid result: do not raise findings to look
+thorough.
 
 These are not findings either:
 
@@ -74,7 +78,14 @@ especially:
 - **Behavior, not implementation**: tests exercise the caller's contract;
   hollow tests go.
 - **Root causes**: no crash-hiding guard presented as a fix, and no fix in
-  one caller while the shared function stays broken.
+  one caller while the shared function stays broken. A fix whose commit and
+  report do not say how the cause was shown is should-fix.
+- **Checked, not recalled**: a fact about a library, a command or the
+  platform that the change depends on, and that you found false on the
+  installed version, is must-fix: cite the source line or the output. One
+  you could not check goes under Not covered, not in a finding. A speed or
+  size claim with no number before and after is should-fix: measure it or
+  drop the claim.
 - **Attack the premise**: repeated failures of one gate that share an
   assumption. Must-fix to name and change that assumption.
 - **Boundary and type discipline**: validate at the edge; illegal values
@@ -136,6 +147,11 @@ maintainer would remove now. Look for:
 
 - **Claims about the code**: every statement about what existing code does,
   takes or returns, checked at its `path:line`.
+- **Claims the code does not settle**: what a library, a command, the
+  platform or an outside service does, how the code behaves when it runs,
+  the cause of a bug. A claim marked checked that its command or `path:line`
+  does not show, a claim the design rests on that the plan does not list,
+  or an unchecked claim with no check at the start of a slice.
 - **Order**: a slice that needs something no earlier slice provides, or that
   cannot pass its own checks when done alone.
 - **Hollow verification**: a test or scenario that would still pass with the

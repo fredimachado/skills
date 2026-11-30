@@ -45,6 +45,8 @@ The steps:
    breaks, and reports them. When other callers reach the fault it is fixing through
    the same function, it fixes that function once instead of the one caller the task
    names. Any other bug it notices goes in its report, not in its diff.
+   When the plan left a claim unchecked, the coder runs that check before it writes code,
+   and stops and reports if the check fails.
 5. **Review.** It runs the checks itself, confirms the new tests fail without the change,
    drives the application, then calls `review-loop`. It tells the reviewer what load the
    code is expected to carry, as recorded in the task file.

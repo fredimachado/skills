@@ -35,6 +35,13 @@ Include these standards in every coding-agent brief (require adherence). Structu
 - Before you write, list every place the change must reach: callers, tests, fixtures, config, exports, docs.
 - The change is finished when all of them are. A rename that leaves a fixture on the old name is half a change.
 
+**Check it, do not recall it**
+
+- When the change depends on what a library, a command or the platform does, check it on the installed version. Run it, or read its source or the docs for that version. What you remember is a guess.
+- A change made for speed or size carries the number before and after, measured the same way. Without both numbers, do not claim it.
+- Keep the check as small as the question: one command or one throwaway script. No benchmark or tooling nobody asked for.
+- What you could not check goes in your report as an assumption, with the reason.
+
 **Foundational thinking**
 
 - Get the data shape right before you write the logic.
@@ -111,6 +118,7 @@ Separate before serializing shared state:
 **Fix root causes**
 
 - Reproduce it.
+- Show the cause before you fix it. Change the one thing you suspect and see the failure go away, then put it back and see the failure return. A cause you reached by reading alone is a guess: say so in your report.
 - Fix the cause.
 - Before you edit, search for every caller of the function you touch. When they share the fault, fix it once in the shared code: a fix in the one caller the report names leaves the others broken.
 - A guard that only hides the crash is not a fix.

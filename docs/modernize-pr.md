@@ -21,7 +21,10 @@ gives a verdict before it touches the branch.
    review threads, the whole diff. It writes the goal as one sentence.
 2. **Read what changed on the base branch since.** Was the problem already solved? Did the
    APIs it relies on change? Would landing it bring back old behavior, or leave two ways
-   to do one thing?
+   to do one thing? When the pull request has a test for its problem, the skill runs
+   that test on the base branch without the pull request's change. If it passes, the
+   problem is already solved. If the test cannot run that way, the report says the answer
+   comes from reading only.
 3. **Decide.**
    - **MODERNIZE.** The goal is still useful and the approach still fits. Go on to the
      rebase.
