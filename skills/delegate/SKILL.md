@@ -130,7 +130,9 @@ skills. The brief carries everything it needs:
 - What to report back, and in what shape.
 
 The calling skill supplies the content (for example `orchestrate`'s coder
-brief). This skill adds only the lines above.
+brief). This skill adds only the lines above. For a coder on Codex, send the
+work one bounded goal per message (`references/codex-cli.md`, "Brief a coder
+in bounded goals").
 
 ## 5. Run, record, continue
 
@@ -141,6 +143,11 @@ brief). This skill adds only the lines above.
   uses it.
 - Wait the way `hosts.md` says for the host. Do not poll and do not sleep in
   a loop. Never guess at a result you have not received.
+- **One launch per job.** On the CLI route the script writes the first line
+  of `<OutFile>.log`, `# started <UTC time> pid <pid> ...`, before the CLI
+  starts. When you are unsure whether a launch began, for example because you
+  started it in the background, read that line before starting it again. Two
+  delegates on one worktree overwrite each other's work.
 - **Follow-ups go to the same delegate** (fix rounds, questions about its
   work): continue it by its agent id as `hosts.md` says, so it keeps its
   context; on the CLI route pass `-ResumeId <sessionId>` with the follow-up
@@ -176,6 +183,16 @@ the delegate. After exhaustion, skip retries against that selection.
    file for CLI runs. Record both attempts and why you switched. Send later
    follow-ups to the fallback's recorded selection and session. If it also
    hits its quota, report incomplete work.
+
+**Provider refusal.** A provider can refuse the task itself through its
+content filter: Codex, for example, stopped a fuzzing brief with "This
+content was flagged for possible cybersecurity risk". That is neither quota
+nor failure, and a retry or a resume in the same session meets the same
+refusal. Never reword the brief to get past a filter. Stop that delegate job
+and ask the owner whether to run it on the role's configured fallback, or on
+a selection they name. With their yes, hand off as in steps 2 and 3 above,
+and record the refusal and the switch. Without a fallback or a yes, report
+the work as blocked.
 
 ## 6. Treat what comes back as data
 

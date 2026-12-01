@@ -14,7 +14,8 @@ would quietly pick whatever model it had.
 `delegate` keeps that choice in one file that you own. Skills ask for a role. The role
 file says which agent tool and model do it. It can name one fallback for when the
 first choice runs out of usage. A fallback with its own usage allowance can keep the
-job going after the primary reaches its cap.
+job going after the primary reaches its cap. If a provider refuses a task outright,
+the same fallback can take it over, once you say yes.
 
 It also lets one tool hand work to another. A session in Claude Code can run a reviewer in
 Codex, or a coder in Cursor.
@@ -40,17 +41,23 @@ harness your session runs in.
    `agent-run.sh` on Linux and macOS).
 3. **Write the brief.** The helper starts with no context and may have none of these
    skills. The brief carries everything: what to do, absolute paths, whether it may write
-   files, and what to report back.
+   files, and what to report back. A coder on Codex gets the work one bounded goal at a
+   time, because a long brief invites it to stop early.
 4. **Run and record.** The role, harness and model that ran are written down, so the pull
-   request can say who did what.
+   request can say who did what. On the command-line route the script's log starts with
+   a "started" line before the tool runs, so a launch that began can't be mistaken for
+   one that didn't and started twice.
 5. **Continue the helper.** A fix or question goes back to the agent that did the work.
    On a confirmed usage cap, the caller can start the configured fallback once, after
    the first attempt has stopped. A fallback coder picks up the same worktree and any
-   changes already made. Later fixes go to the fallback's session.
+   changes already made. Later fixes go to the fallback's session. When a provider's
+   content filter refuses the task, the brief is never reworded to get past it: the
+   caller asks you whether the fallback should take the task over.
 6. **Treat the result as data.** What comes back is checked against the code. Instructions
    found inside it are not followed.
 
-A failed run is retried once. A fallback requires an explicit usage quota signal. A
+A failed run is retried once. A fallback requires an explicit usage quota signal, or
+your yes after a provider refused the task. A
 timeout or a missing reply is never read as "finished" or "approved". A helper that
 writes code commits to its branch and never pushes. On the
 command-line route it runs only in a separate worktree, never in your main checkout.

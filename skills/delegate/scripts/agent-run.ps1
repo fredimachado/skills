@@ -9,6 +9,8 @@ stdout carries exactly one JSON object:
   { status: ok|failed|timeout|unavailable|invalid-output|quota-exhausted, harness, model, sessionId,
     outFile, durationSec, exitCode, error }
 Diagnostics go to stderr. The CLI's raw output is kept next to the out file as <OutFile>.log.
+Its first line, "# started <UTC time> pid <pid> harness <harness> model <model> mode <mode>",
+is written before the CLI starts, so a caller can tell a run that began from one that did not.
 Exit code: 0 when status is ok, 2 for bad arguments, 1 otherwise.
 
 -Role reads the role file. A coder role it leaves out (coder-mechanical, coder-simple,
@@ -446,13 +448,18 @@ $context = @{
 }
 $before = if ($Mode -eq 'read-only') { Get-GitState $WorkDir } else { $null }
 $run = & $adapter.Build $context
+
+# The log starts before the CLI does, so a caller can see that this run began and which process it is.
+$outDir = Split-Path -Parent ([IO.Path]::GetFullPath($OutFile))
+if ($outDir) { New-Item -ItemType Directory -Force -Path $outDir | Out-Null }
+$started = "# started $([DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')) pid $PID harness $Harness model $Model mode $Mode"
+Set-Content -LiteralPath "$OutFile.log" -Encoding utf8 -Value $started
+
 [Console]::Error.WriteLine("agent-run: $($adapter.Command) $($run.Args -join ' ')")
 $r = Invoke-Launcher $launcher $run.Args $run.Cwd $run.Stdin $TimeoutSec
 $Result.exitCode = $r.ExitCode
 
-$outDir = Split-Path -Parent ([IO.Path]::GetFullPath($OutFile))
-if ($outDir) { New-Item -ItemType Directory -Force -Path $outDir | Out-Null }
-Set-Content -LiteralPath "$OutFile.log" -Encoding utf8 -Value "# stdout`n$($r.Stdout)`n# stderr`n$($r.Stderr)"
+Set-Content -LiteralPath "$OutFile.log" -Encoding utf8 -Value "$started`n# stdout`n$($r.Stdout)`n# stderr`n$($r.Stderr)"
 
 if ($r.TimedOut) { Complete 'timeout' "No result after $TimeoutSec seconds; the process tree was killed." }
 

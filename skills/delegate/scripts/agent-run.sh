@@ -13,6 +13,8 @@
 #   { status: ok|failed|timeout|unavailable|invalid-output|quota-exhausted, harness, model, sessionId,
 #     outFile, durationSec, exitCode, error }
 # Diagnostics go to stderr. The CLI's raw output is kept next to the out file as <OutFile>.log.
+# Its first line, "# started <UTC time> pid <pid> harness <harness> model <model> mode <mode>",
+# is written before the CLI starts, so a caller can tell a run that began from one that did not.
 # Exit code: 0 when status is ok, 2 for bad arguments, 1 otherwise.
 #
 # -Role reads the role file. A coder role it leaves out (coder-mechanical, coder-simple,
@@ -603,13 +605,18 @@ before=''
 build_args
 set --
 while IFS= read -r a; do set -- "$@" "$a"; done <"$tmp/args"
+
+# The log starts before the CLI does, so a caller can see that this run began and which process it is.
+out_dir=$(dirname -- "$OutFile")
+mkdir -p -- "$out_dir" 2>/dev/null
+started="# started $(date -u +%Y-%m-%dT%H:%M:%SZ) pid $$ harness $Harness model $Model mode $Mode"
+printf '%s\n' "$started" >"$OutFile.log"
+
 echo "agent-run: $cmd $*" >&2
 run_cli "$WorkDir" "$run_stdin" "$TimeoutSec" "$launcher" "$@"
 r_exit=$run_code
 
-out_dir=$(dirname -- "$OutFile")
-mkdir -p -- "$out_dir" 2>/dev/null
-{ printf '# stdout\n'; cat "$tmp/stdout"; printf '\n# stderr\n'; cat "$tmp/stderr"; printf '\n'; } >"$OutFile.log"
+{ printf '%s\n# stdout\n' "$started"; cat "$tmp/stdout"; printf '\n# stderr\n'; cat "$tmp/stderr"; printf '\n'; } >"$OutFile.log"
 
 [ "$run_timed_out" = 1 ] && finish timeout "No result after $TimeoutSec seconds; the process tree was killed."
 

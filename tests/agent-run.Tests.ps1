@@ -166,6 +166,20 @@ Describe 'agent-run.<Kind>' -ForEach @(@{ Kind = 'ps1' }, @{ Kind = 'sh' }) {
         }
     }
 
+    Context 'the started line' {
+        It 'is in the log before the CLI starts, and stays as its first line' {
+            $out = New-OutFile
+            $a = @('-Harness', 'codex', '-Model', 'm1', '-WorkDir', $Repo, '-PromptFile', $Prompt, '-OutFile', $out)
+            $r = Invoke-AgentRun $a -Env @{ FAKE_CLI_PROBE = "$out.log" }
+            $r.Json.status | Should -Be 'ok'
+            $started = '^# started \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ pid \d+ harness codex model m1 mode read-only\r?\n'
+            $r.Run.probe | Should -Match "$started\z"
+            $log = Get-Content -LiteralPath "$out.log" -Raw
+            $log | Should -Match "$started# stdout"
+            ($log -split '\r?\n')[0] | Should -Be ($r.Run.probe -split '\r?\n')[0]
+        }
+    }
+
     Context 'read-only is enforced with each CLI''s own flag' {
         It 'claude: dontAsk with a fixed tool list, never a write mode' {
             $r = Invoke-AgentRun (Base 'claude')

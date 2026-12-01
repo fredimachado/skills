@@ -53,3 +53,18 @@ by default. Both still apply when Codex is the **host**: see `hosts.md`,
 - User-level Codex skills and `AGENTS.md` load in the delegate.
 - `codex exec` outside a git repository needs `--skip-git-repo-check`; the
   script does not pass it, so the work directory must be a repository.
+
+## Brief a coder in bounded goals
+
+A Codex turn ends when the model decides it is done, not at a limit. A long
+brief with several parts invites an early stop with the work unfinished.
+Observed 2026-11-27: a coder stopped after 160 to 500 seconds three times on a
+three-slice plan. It never hit a timeout or quota, and it reported partial,
+sometimes uncommitted, work as if it were done. Resumed in the same session
+with one bounded goal per message, it finished every chunk.
+
+- Give the coder the whole plan for context, then the work one bounded goal
+  at a time: one slice, or two tests and the change that makes them pass.
+- Make the commit the stop condition ("do not end your turn before the
+  commit"), and ask for each test's failing output in the report.
+- Send the next goal with `-ResumeId`, after checking the previous one.

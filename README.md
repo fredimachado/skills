@@ -57,7 +57,7 @@ how it connects to the others.
 | [plan](skills/plan/SKILL.md) | Writes one executable plan with code sketches, using the planner role, checks it against a gate and has a reviewer check it against the code before any coding. | [guide](docs/plan.md) |
 | [review-loop](skills/review-loop/SKILL.md) | Runs budgeted review rounds with read-only reviewer subagents, a findings ledger with stable ids, and a hard round cap. | [guide](docs/review-loop.md) |
 | [council](skills/council/SKILL.md) | Gets two independent reviews on the same diff, plan or document, from the two models you assign to its roles, with a limit of two rounds. | [guide](docs/council.md) |
-| [delegate](skills/delegate/SKILL.md) | Runs subagent roles on their configured harnesses and models, with an optional fallback for usage caps. | [guide](docs/delegate.md) |
+| [delegate](skills/delegate/SKILL.md) | Runs subagent roles on their configured harnesses and models, with an optional fallback for usage caps and, with your yes, for a task a provider refuses. | [guide](docs/delegate.md) |
 | [file-pr](skills/file-pr/SKILL.md) | Opens a problem-first pull request with how it was verified, what was not, deferred findings and attribution. | [guide](docs/file-pr.md) |
 | [babysit-pr](skills/babysit-pr/SKILL.md) | Watches your pull request through CI and review, triages what arrives, and reports when it is ready, waiting for a human, or blocked. Never merges. | [guide](docs/babysit-pr.md) |
 | [modernize-pr](skills/modernize-pr/SKILL.md) | Brings an old pull request up to date and says whether it should still exist: modernize, rework or close. Never merges or closes. | [guide](docs/modernize-pr.md) |
@@ -96,7 +96,7 @@ each model exactly as its harness takes it (an id or alias, not a display name):
 lists them with `codex debug models`, Cursor with `cursor-agent --list-models`, and
 Claude Code with `/model`. Cursor models carry their effort in the name. Each role can
 have one fallback with its own harness, model and effort. It runs on a confirmed usage
-cap. A host override replaces the whole role, including its fallback. There are four coder
+cap, or, once you agree, for a task the provider refused. A host override replaces the whole role, including its fallback. There are four coder
 roles, from `coder-mechanical` up to `coder-complex`, so each level of difficulty can have
 its own model; one you leave out runs on the next coder role above it.
 
