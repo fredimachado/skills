@@ -116,6 +116,14 @@ For a fix, run the reproduction from the verification plan now, at the base,
 and record what you saw. If you cannot make it fail, you do not know yet what
 to fix: tell the user before any coder starts.
 
+A failure that happens only sometimes, such as a test or CI scenario that
+passed on the same commit, cannot be reproduced on demand. Its first task is
+the root cause, read from the evidence it left: logs, artifacts, the output
+of the failed run. If that evidence cannot name the cause, the task reports
+what is missing, and the next task makes the failure diagnosable. It
+captures, at the point of failure, what the next occurrence needs. Never
+send a coder to guess a fix for a cause nobody has seen.
+
 For a change the user will see, capture the screens it will change now, as
 they are, and keep the images outside the repository, next to the task file.
 The pull request can then show before and after.
