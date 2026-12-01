@@ -167,16 +167,41 @@ Describe 'agent-run.<Kind>' -ForEach @(@{ Kind = 'ps1' }, @{ Kind = 'sh' }) {
     }
 
     Context 'the started line' {
-        It 'is in the log before the CLI starts, and stays as its first line' {
+        It 'is in the log before the first call to the CLI, and stays as its first line' {
             $out = New-OutFile
             $a = @('-Harness', 'codex', '-Model', 'm1', '-WorkDir', $Repo, '-PromptFile', $Prompt, '-OutFile', $out)
             $r = Invoke-AgentRun $a -Env @{ FAKE_CLI_PROBE = "$out.log" }
             $r.Json.status | Should -Be 'ok'
             $started = '^# started \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ pid \d+ harness codex model m1 mode read-only\r?\n'
+            # The sign-in check is the first call, before the run itself.
+            $r.Calls[0].stdin | Should -BeNullOrEmpty
+            $r.Calls[0].probe | Should -Match "$started\z"
             $r.Run.probe | Should -Match "$started\z"
             $log = Get-Content -LiteralPath "$out.log" -Raw
             $log | Should -Match "$started# stdout"
             ($log -split '\r?\n')[0] | Should -Be ($r.Run.probe -split '\r?\n')[0]
+        }
+
+        It 'removes the log of an earlier run, so its started line is not read as this run''s' {
+            $out = New-OutFile
+            Set-Content -LiteralPath "$out.log" -Value '# started 2000-01-01T00:00:00Z pid 1 harness codex model m1 mode write'
+            # Write mode outside a linked worktree fails before the started line is written.
+            $a = @('-Harness', 'codex', '-Model', 'm1', '-Mode', 'write', '-WorkDir', $Repo, '-PromptFile', $Prompt, '-OutFile', $out)
+            $r = Invoke-AgentRun $a
+            $r.Json.status | Should -Be 'failed'
+            $r.Json.error | Should -Match 'linked git worktree'
+            Test-Path -LiteralPath "$out.log" | Should -BeFalse
+        }
+
+        It 'fails before any call to the CLI when the log cannot be written' {
+            # The prompt is a file, so no folder can be made under it.
+            $out = Join-Path $Prompt 'no folder/out.txt'
+            $a = @('-Harness', 'codex', '-Model', 'm1', '-WorkDir', $Repo, '-PromptFile', $Prompt, '-OutFile', $out)
+            $r = Invoke-AgentRun $a
+            $r.Json.status | Should -Be 'failed'
+            $r.Json.error | Should -Match 'Could not write .*out\.txt\.log'
+            $r.ExitCode | Should -Be 1
+            $r.Calls.Count | Should -Be 0
         }
     }
 

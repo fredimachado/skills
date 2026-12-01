@@ -13,8 +13,10 @@
 #   { status: ok|failed|timeout|unavailable|invalid-output|quota-exhausted, harness, model, sessionId,
 #     outFile, durationSec, exitCode, error }
 # Diagnostics go to stderr. The CLI's raw output is kept next to the out file as <OutFile>.log.
+# A log left by an earlier run with the same out file is removed once the arguments are valid.
 # Its first line, "# started <UTC time> pid <pid> harness <harness> model <model> mode <mode>",
-# is written before the CLI starts, so a caller can tell a run that began from one that did not.
+# is written before any call to the CLI, so a caller can tell a run that began from one that
+# did not. A log that cannot be written fails the run before the CLI starts.
 # Exit code: 0 when status is ok, 2 for bad arguments, 1 otherwise.
 #
 # -Role reads the role file. A coder role it leaves out (coder-mechanical, coder-simple,
@@ -485,6 +487,8 @@ if [ "$Fallback" = 1 ] && { [ -z "$Role" ] || [ -n "$Harness$Model$Effort" ]; };
 fi
 WorkDir=$(cd -- "$WorkDir" && pwd) || fail_arguments "-WorkDir '$WorkDir' is not a directory."
 r_outfile=$OutFile
+# An earlier run's log goes now, so its started line is never read as this run's.
+rm -f -- "$OutFile.log" 2>/dev/null
 
 # The skills folder is always readable, so briefs can point at the standards and references.
 script_dir=$(cd -- "$(dirname -- "$0")" && pwd)
@@ -585,6 +589,14 @@ fi
 
 # ---------------------------------------------------------------- run
 
+# The log starts before any call to the CLI, so a caller can see that this run began and which
+# process it is.
+out_dir=$(dirname -- "$OutFile")
+mkdir -p -- "$out_dir" 2>/dev/null
+started_line="# started $(date -u +%Y-%m-%dT%H:%M:%SZ) pid $$ harness $Harness model $Model mode $Mode"
+{ printf '%s\n' "$started_line" >"$OutFile.log"; } 2>/dev/null ||
+    finish failed "Could not write '$OutFile.log'; the delegate was not started."
+
 cmd=$(adapter_command "$Harness")
 launcher=$(resolve_launcher "$cmd") || finish unavailable "$cmd is not installed (not found on PATH)."
 signed_in "$Harness" "$launcher" ||
@@ -605,18 +617,11 @@ before=''
 build_args
 set --
 while IFS= read -r a; do set -- "$@" "$a"; done <"$tmp/args"
-
-# The log starts before the CLI does, so a caller can see that this run began and which process it is.
-out_dir=$(dirname -- "$OutFile")
-mkdir -p -- "$out_dir" 2>/dev/null
-started="# started $(date -u +%Y-%m-%dT%H:%M:%SZ) pid $$ harness $Harness model $Model mode $Mode"
-printf '%s\n' "$started" >"$OutFile.log"
-
 echo "agent-run: $cmd $*" >&2
 run_cli "$WorkDir" "$run_stdin" "$TimeoutSec" "$launcher" "$@"
 r_exit=$run_code
 
-{ printf '%s\n# stdout\n' "$started"; cat "$tmp/stdout"; printf '\n# stderr\n'; cat "$tmp/stderr"; printf '\n'; } >"$OutFile.log"
+{ printf '%s\n# stdout\n' "$started_line"; cat "$tmp/stdout"; printf '\n# stderr\n'; cat "$tmp/stderr"; printf '\n'; } >"$OutFile.log"
 
 [ "$run_timed_out" = 1 ] && finish timeout "No result after $TimeoutSec seconds; the process tree was killed."
 

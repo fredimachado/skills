@@ -48,9 +48,10 @@ what changed, and how you proved it. Subjects follow the repository's style:
 - <invariant> — test: <test name that pins it>
 
 ## Tests to write first
-<test names, what each asserts, where they live, and why each fails before the change>
-For each test: the regression it catches, and the mutation that must make it fail
-(see "Tests and mutations" below). Run these mutations; you may add your own.
+<test names, what each asserts, where they live, and why each fails before the change.
+For each test, the regression it catches and the mutation that must make it fail:
+see "Tests and mutations" below>
+Run each named mutation and report the failing output; you may add your own.
 
 ## Verify
 <exact commands for build, tests, lint, and what passing looks like; environment quirks>

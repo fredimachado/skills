@@ -88,6 +88,7 @@ back in a later round keeps its id.
 ## Decisions
 - <date/time> — <decision> — <why> — decided by: owner | default | orchestrator
 - <date/time> - <role> fallback - <quota signal, original selection and session, fallback selection and session> - decided by: owner configuration
+- <date/time> - <role> refusal - <the provider's message, original selection and session, the selection that took over and its session, or "blocked"> - decided by: owner
 
 ## Verification
 - Verified at `<head SHA>`, in a clean checkout or worktree at that commit

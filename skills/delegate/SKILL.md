@@ -143,11 +143,15 @@ in bounded goals").
   uses it.
 - Wait the way `hosts.md` says for the host. Do not poll and do not sleep in
   a loop. Never guess at a result you have not received.
-- **One launch per job.** On the CLI route the script writes the first line
-  of `<OutFile>.log`, `# started <UTC time> pid <pid> ...`, before the CLI
-  starts. When you are unsure whether a launch began, for example because you
-  started it in the background, read that line before starting it again. Two
-  delegates on one worktree overwrite each other's work.
+- **One launch per job.** On the CLI route the script removes an earlier
+  `<OutFile>.log`, then writes its first line,
+  `# started <UTC time> pid <pid> ...`, before any call to the CLI. When you
+  are unsure whether a launch began, for example because you started it in
+  the background, read that line before starting it again. A line means this
+  launch began: start another only when that process is gone and no result
+  came. No line a few seconds after the launch means the script stopped at
+  its arguments, the role file or the worktree check, and its JSON says
+  which. Two delegates on one worktree overwrite each other's work.
 - **Follow-ups go to the same delegate** (fix rounds, questions about its
   work): continue it by its agent id as `hosts.md` says, so it keeps its
   context; on the CLI route pass `-ResumeId <sessionId>` with the follow-up
@@ -156,8 +160,10 @@ in bounded goals").
   that the first delegate's report is context, not proof: it reads the code
   and the branch head itself, and it does not keep an approach only because
   another agent built it. Use the same recorded selection for a replacement
-  unless the usage-quota rule calls for the configured fallback.
-- **Failure and timeout:** retry once. If the retry also fails or times out,
+  unless the usage-quota rule calls for the configured fallback, or the owner
+  moved the job after a provider refusal.
+- **Failure and timeout:** retry once, unless the failure is a provider
+  refusal ("Provider refusal" below). If the retry also fails or times out,
   report the result as incomplete with what came back. A timeout, an error or
   a missing reply is never an approval and never a finished task, and it
   never lets you do the role's work yourself. Planners, coders and reviewers
@@ -188,7 +194,10 @@ the delegate. After exhaustion, skip retries against that selection.
 content filter: Codex, for example, stopped a fuzzing brief with "This
 content was flagged for possible cybersecurity risk". That is neither quota
 nor failure, and a retry or a resume in the same session meets the same
-refusal. Never reword the brief to get past a filter. Stop that delegate job
+refusal. On the CLI route the script has no status for it: the run comes
+back `failed`, with the provider's message in `error` or in
+`<OutFile>.log`. Read that message before you retry a failed run. Never
+reword the brief to get past a filter. Stop that delegate job
 and ask the owner whether to run it on the role's configured fallback, or on
 a selection they name. With their yes, hand off as in steps 2 and 3 above,
 and record the refusal and the switch. Without a fallback or a yes, report
