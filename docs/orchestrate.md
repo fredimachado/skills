@@ -34,7 +34,10 @@ The steps:
    checkout holds changes that are not its own.
 3. **Take a baseline.** It runs the build, tests and linters before any change. A check
    that already fails is recorded, so nobody blames the new work for it. For a bug fix it
-   reproduces the bug first.
+   reproduces the bug first. A failure that happens only sometimes can't be reproduced on
+   demand, so its first task finds the cause in the logs and artifacts it left. When
+   those can't name the cause, the next task makes the failure diagnosable instead of
+   guessing a fix.
 4. **Delegate.** It picks one of four coder roles for each task, by signs it can check:
    `coder-mechanical` when the sketch is nearly the change itself, `coder-simple` when
    the sketch settles the design and the task follows an existing pattern,
@@ -46,7 +49,10 @@ The steps:
    the same function, it fixes that function once instead of the one caller the task
    names. Any other bug it notices goes in its report, not in its diff.
    When the plan left a claim unchecked, the coder runs that check before it writes code,
-   and stops and reports if the check fails.
+   and stops and reports if the check fails. For each new test, the brief names the
+   regression it catches and the mutation that must make it fail, because a coder who
+   picks its own mutation tends to pick one its test already catches. A test that
+   matches screen or log text is checked against real output, not written from memory.
 5. **Review.** It runs the checks itself, confirms the new tests fail without the change,
    drives the application, then calls `review-loop`. It tells the reviewer what load the
    code is expected to carry, as recorded in the task file.

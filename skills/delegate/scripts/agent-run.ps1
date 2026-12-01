@@ -9,6 +9,10 @@ stdout carries exactly one JSON object:
   { status: ok|failed|timeout|unavailable|invalid-output|quota-exhausted, harness, model, sessionId,
     outFile, durationSec, exitCode, error }
 Diagnostics go to stderr. The CLI's raw output is kept next to the out file as <OutFile>.log.
+A log left by an earlier run with the same out file is removed once the arguments are valid.
+Its first line, "# started <UTC time> pid <pid> harness <harness> model <model> mode <mode>",
+is written before any call to the CLI, so a caller can tell a run that began from one that
+did not. A log that cannot be written fails the run before the CLI starts.
 Exit code: 0 when status is ok, 2 for bad arguments, 1 otherwise.
 
 -Role reads the role file. A coder role it leaves out (coder-mechanical, coder-simple,
@@ -356,6 +360,8 @@ if ($Fallback -and (-not $Role -or $Harness -or $Model -or $Effort)) {
 }
 $WorkDir = (Resolve-Path -LiteralPath $WorkDir).Path
 $Result.outFile = $OutFile
+# An earlier run's log goes now, so its started line is never read as this run's.
+Remove-Item -LiteralPath "$OutFile.log" -Force -ErrorAction SilentlyContinue
 
 # The skills folder is always readable, so briefs can point at the standards and references.
 $skillsRoot = (Resolve-Path -LiteralPath (Join-Path $PSScriptRoot '../..')).Path
@@ -430,6 +436,17 @@ if ($Mode -eq 'write') {
 
 # ---------------------------------------------------------------- run
 
+# The log starts before any call to the CLI, so a caller can see that this run began and which
+# process it is.
+$startedLine = "# started $([DateTime]::UtcNow.ToString('yyyy-MM-ddTHH:mm:ssZ')) pid $PID harness $Harness model $Model mode $Mode"
+try {
+    $outDir = Split-Path -Parent ([IO.Path]::GetFullPath($OutFile))
+    if ($outDir) { New-Item -ItemType Directory -Force -Path $outDir | Out-Null }
+    Set-Content -LiteralPath "$OutFile.log" -Encoding utf8 -Value $startedLine
+} catch {
+    Complete 'failed' "Could not write '$OutFile.log'; the delegate was not started."
+}
+
 $adapter = $Adapters[$Harness]
 $launcher = Resolve-Launcher $adapter.Command
 if (-not $launcher) { Complete 'unavailable' "$($adapter.Command) is not installed (not found on PATH)." }
@@ -450,9 +467,7 @@ $run = & $adapter.Build $context
 $r = Invoke-Launcher $launcher $run.Args $run.Cwd $run.Stdin $TimeoutSec
 $Result.exitCode = $r.ExitCode
 
-$outDir = Split-Path -Parent ([IO.Path]::GetFullPath($OutFile))
-if ($outDir) { New-Item -ItemType Directory -Force -Path $outDir | Out-Null }
-Set-Content -LiteralPath "$OutFile.log" -Encoding utf8 -Value "# stdout`n$($r.Stdout)`n# stderr`n$($r.Stderr)"
+Set-Content -LiteralPath "$OutFile.log" -Encoding utf8 -Value "$startedLine`n# stdout`n$($r.Stdout)`n# stderr`n$($r.Stderr)"
 
 if ($r.TimedOut) { Complete 'timeout' "No result after $TimeoutSec seconds; the process tree was killed." }
 

@@ -9,6 +9,8 @@
 #   FAKE_CLI_MODELS    comma-separated models the CLI offers
 #   FAKE_CLI_HELP_DROP a flag to leave out of --help output
 #   FAKE_CLI_PIDFILE   file to write the hanging child's process id to
+#   FAKE_CLI_PROBE     file whose content to record in the log entry as "probe" (null when absent),
+#                      so a test sees what existed while the CLI ran
 
 $ErrorActionPreference = 'Stop'
 $cli = $args[0]
@@ -35,6 +37,7 @@ if ($env:FAKE_CLI_LOG) {
     [pscustomobject]@{
         cli = $cli; args = $rest; cwd = (Get-Location).Path; stdin = $stdin
         guard = $env:AGENT_SKILLS_DELEGATE
+        probe = $(if ($env:FAKE_CLI_PROBE -and (Test-Path -LiteralPath $env:FAKE_CLI_PROBE)) { Get-Content -LiteralPath $env:FAKE_CLI_PROBE -Raw } else { $null })
     } | ConvertTo-Json -Compress -Depth 5 | Add-Content -LiteralPath $env:FAKE_CLI_LOG -Encoding utf8
 }
 

@@ -48,10 +48,15 @@ what changed, and how you proved it. Subjects follow the repository's style:
 - <invariant> — test: <test name that pins it>
 
 ## Tests to write first
-<test names, what each asserts, where they live, and why each fails before the change>
+<test names, what each asserts, where they live, and why each fails before the change.
+For each test, the regression it catches and the mutation that must make it fail:
+see "Tests and mutations" below>
+Run each named mutation and report the failing output; you may add your own.
 
 ## Verify
 <exact commands for build, tests, lint, and what passing looks like; environment quirks>
+An assertion that matches screen or log text is checked against real output captured
+from the application (a test artifact or an earlier run), never written from memory.
 Already failing before this work, not yours to fix: <each check from the task
 file's Baseline with its error, or "none">. If another check was failing
 before you changed anything, say so in your report instead of fixing it.
@@ -70,6 +75,17 @@ the real application and what you observed · anything you could not verify and 
 deviations from the sketch · any TDD escape with its concrete reason · problems you
 noticed and left alone · open questions · your action log.
 ````
+
+## Tests and mutations
+
+You name the mutation for each test the brief asks for: the smallest change to
+the code under test that brings back the bug the test is there for, such as a
+dropped refresh, a filter cleared on a toggle or a key that stays disabled.
+A coder who picks its own mutation tends to pick one its test already
+catches, so a test that proves less than its name passes review. Where the
+regression is a behavior over data, also say what the fixture must contain so
+that losing the behavior changes the result: a row that sorts first, a
+second page, an app with a similar name.
 
 ## Code sketches
 
