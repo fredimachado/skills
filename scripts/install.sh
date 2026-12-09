@@ -72,6 +72,7 @@ model_hint() {
         claude) echo 'Claude Code shows them in /model' ;;
         codex) echo '`codex debug models` lists them' ;;
         cursor) echo '`cursor-agent --list-models` lists them' ;;
+        antigravity) echo '`agy models` lists them' ;;
     esac
 }
 # The models offered per harness, from models.txt ("<harness> <model>" lines) next to this script.
@@ -119,8 +120,8 @@ read_entry() {   # current JSON entry, what no harness means, optional harness l
     while :; do
         read_value "${3:-harness}" "$cur_h"
         h=$value
-        case $h in '' | claude | codex | cursor) break ;; esac
-        say "  harness is claude, codex or cursor; - leaves the role $2."
+        case $h in '' | claude | codex | cursor | antigravity) break ;; esac
+        say "  harness is claude, codex, cursor or antigravity; - leaves the role $2."
     done
     entry=
     [ -n "$h" ] || return 0
@@ -153,9 +154,9 @@ read_entry() {   # current JSON entry, what no harness means, optional harness l
         fi
         say "  there is no $m in the list: pick 1 to $count, or type the model."
     done
-    # Cursor models carry their effort in the name (cursor-grok-4.5-high), so none is asked.
+    # Cursor and Antigravity models carry their effort in the name (<model>-high), so none is asked.
     value=''
-    [ "$h" = cursor ] || read_value 'effort (optional)' "$cur_e"
+    case $h in cursor | antigravity) ;; *) read_value 'effort (optional)' "$cur_e" ;; esac
     entry=$(jq -nc --arg h "$h" --arg m "$m" --arg e "$value" \
         '{harness: $h, model: $m} + (if $e == "" then {} else {effort: $e} end)')
 }
@@ -188,9 +189,10 @@ role_setup() {
     fi
     say ''
     say "Roles for the delegate skill, saved in $role_file."
-    say 'For each role: the harness (claude, codex or cursor), the model (pick one from the list,'
-    say 'or type it exactly as that harness takes it: nothing translates a display name), and an'
-    say 'effort level if you want one (not for cursor: its models carry the effort in the name).'
+    say 'For each role: the harness (claude, codex, cursor or antigravity), the model (pick one from'
+    say 'the list, or type it exactly as that harness takes it: nothing translates a display name),'
+    say 'and an effort level if you want one (not for cursor or antigravity: their models carry the'
+    say 'effort in the name).'
     say 'Enter keeps the value in [brackets]; - clears it. A role with no harness is unavailable,'
     say 'except a coder role: it runs as the next coder role below it in this list that has one.'
     say 'An optional fallback runs only when the primary reaches its usage quota.'

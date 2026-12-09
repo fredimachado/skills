@@ -13,7 +13,7 @@ BeforeAll {
     New-Item -ItemType Directory -Force $Bin, $EmptyBin | Out-Null
 
     # One launcher per CLI name, the way each operating system finds commands.
-    foreach ($name in 'claude', 'codex', 'cursor-agent') {
+    foreach ($name in 'claude', 'codex', 'cursor-agent', 'agy') {
         if ($IsWindows) {
             Set-Content -LiteralPath (Join-Path $Bin "$name.cmd") -Encoding ascii `
                 -Value "@`"$Pwsh`" -NoProfile -File `"$Fake`" $name %*"
@@ -140,7 +140,7 @@ Describe 'agent-run.<Kind>' -ForEach @(@{ Kind = 'ps1' }, @{ Kind = 'sh' }) {
     }
 
     Context 'the brief travels on stdin, never as an argument' -ForEach @(
-        @{ H = 'claude' }, @{ H = 'codex' }, @{ H = 'cursor' }
+        @{ H = 'claude' }, @{ H = 'codex' }, @{ H = 'cursor' }, @{ H = 'antigravity' }
     ) {
         It '<H>' {
             $r = Invoke-AgentRun (Base $H)
@@ -151,7 +151,7 @@ Describe 'agent-run.<Kind>' -ForEach @(@{ Kind = 'ps1' }, @{ Kind = 'sh' }) {
     }
 
     Context 'paths with spaces' -ForEach @(
-        @{ H = 'claude' }, @{ H = 'codex' }, @{ H = 'cursor' }
+        @{ H = 'claude' }, @{ H = 'codex' }, @{ H = 'cursor' }, @{ H = 'antigravity' }
     ) {
         It '<H> runs in the work directory and writes the out file' {
             $out = New-OutFile
@@ -224,6 +224,13 @@ Describe 'agent-run.<Kind>' -ForEach @(@{ Kind = 'ps1' }, @{ Kind = 'sh' }) {
             $a | Should -Not -Contain '-f'
             $a | Should -Not -Contain '--sandbox'
         }
+        It 'antigravity: the terminal sandbox and a deny rule on file writes, never the skip flag' {
+            $a = (Invoke-AgentRun (Base 'antigravity')).Run.args
+            $a | Should -Contain '--sandbox'
+            ($a[[array]::IndexOf($a, '--settings') + 1] | ConvertFrom-Json).permissions.deny | Should -Contain 'write_file(*)'
+            $a | Should -Not -Contain '--dangerously-skip-permissions'
+            $a | Should -Not -Contain '--sandbox=false'
+        }
         It 'fails a read-only run that changed the work directory' {
             $r = Invoke-AgentRun (Base 'cursor') -Env @{ FAKE_CLI_MODE = 'scribble' }
             Remove-Item -LiteralPath (Join-Path $Repo 'scribble.txt') -ErrorAction SilentlyContinue
@@ -261,6 +268,13 @@ Describe 'agent-run.<Kind>' -ForEach @(@{ Kind = 'ps1' }, @{ Kind = 'sh' }) {
             $a[[array]::IndexOf($a, '--sandbox') + 1] | Should -Be 'disabled'
             $a | Should -Not -Contain '--mode'
         }
+        It 'antigravity: skips permissions with the sandbox off, and no deny rule' {
+            $a = (Invoke-AgentRun (Base 'antigravity' 'write' $Worktree)).Run.args
+            $a | Should -Contain '--dangerously-skip-permissions'
+            $a | Should -Contain '--sandbox=false'
+            $a | Should -Not -Contain '--sandbox'
+            $a | Should -Not -Contain '--settings'
+        }
     }
 
     Context 'directories the delegate may read' {
@@ -269,7 +283,7 @@ Describe 'agent-run.<Kind>' -ForEach @(@{ Kind = 'ps1' }, @{ Kind = 'sh' }) {
             $script:Extra = Join-Path $Root 'plan dir'
             New-Item -ItemType Directory -Force $Extra | Out-Null
         }
-        It '<H> always gets the skills folder, plus each -ReadDir' -ForEach @(@{ H = 'claude' }, @{ H = 'cursor' }) {
+        It '<H> always gets the skills folder, plus each -ReadDir' -ForEach @(@{ H = 'claude' }, @{ H = 'cursor' }, @{ H = 'antigravity' }) {
             $r = Invoke-AgentRun ((Base $H) + @('-ReadDir', $Extra))
             $a = $r.Run.args
             $a | Should -Contain '--add-dir'
@@ -321,6 +335,17 @@ Describe 'agent-run.<Kind>' -ForEach @(@{ Kind = 'ps1' }, @{ Kind = 'sh' }) {
         It 'cursor puts effort inside the model string' {
             $r = Invoke-AgentRun @('-Harness', 'cursor', '-Model', 'm2', '-Effort', 'high', '-WorkDir', $Repo, '-PromptFile', $Prompt, '-OutFile', (New-OutFile))
             $r.Run.args | Should -Contain 'm2[effort=high]'
+        }
+        It 'antigravity passes --model and --effort, and takes a listed id without its effort suffix' {
+            $r = Invoke-AgentRun @('-Harness', 'antigravity', '-Model', 'm2', '-Effort', 'high', '-WorkDir', $Repo, '-PromptFile', $Prompt, '-OutFile', (New-OutFile))
+            $r.Json.status | Should -Be 'ok'
+            $a = $r.Run.args
+            $a[[array]::IndexOf($a, '--model') + 1] | Should -Be 'm2'
+            $a[[array]::IndexOf($a, '--effort') + 1] | Should -Be 'high'
+            $r.Json.model | Should -Be 'm2'
+            $r = Invoke-AgentRun @('-Harness', 'antigravity', '-Model', 'm2-high', '-WorkDir', $Repo, '-PromptFile', $Prompt, '-OutFile', (New-OutFile))
+            $r.Json.status | Should -Be 'ok'
+            $r.Run.args | Should -Not -Contain '--effort'
         }
     }
 
@@ -414,7 +439,7 @@ Describe 'agent-run.<Kind>' -ForEach @(@{ Kind = 'ps1' }, @{ Kind = 'sh' }) {
     }
 
     Context 'quota and fallback selection' {
-        It '<H> reports quota exhaustion from the provider error' -ForEach @(@{ H = 'claude' }, @{ H = 'codex' }, @{ H = 'cursor' }) {
+        It '<H> reports quota exhaustion from the provider error' -ForEach @(@{ H = 'claude' }, @{ H = 'codex' }, @{ H = 'cursor' }, @{ H = 'antigravity' }) {
             $r = Invoke-AgentRun (Base $H) -Env @{ FAKE_CLI_MODE = 'quota' }
             $r.Json.status | Should -Be 'quota-exhausted'
             $r.ExitCode | Should -Be 1
@@ -479,19 +504,19 @@ Describe 'agent-run.<Kind>' -ForEach @(@{ Kind = 'ps1' }, @{ Kind = 'sh' }) {
             $r.Json.status | Should -Be 'unavailable'
             $r.Json.error | Should -Match 'not installed|not found'
         }
-        It '<H> signed out' -ForEach @(@{ H = 'claude' }, @{ H = 'codex' }, @{ H = 'cursor' }) {
+        It '<H> signed out' -ForEach @(@{ H = 'claude' }, @{ H = 'codex' }, @{ H = 'cursor' }, @{ H = 'antigravity' }) {
             $r = Invoke-AgentRun (Base $H) -Env @{ FAKE_CLI_MODE = 'signedout' }
             $r.Json.status | Should -Be 'unavailable'
             $r.Run | Should -BeNullOrEmpty
         }
-        It '<H> model not offered' -ForEach @(@{ H = 'codex' }, @{ H = 'cursor' }) {
+        It '<H> model not offered' -ForEach @(@{ H = 'codex' }, @{ H = 'cursor' }, @{ H = 'antigravity' }) {
             $r = Invoke-AgentRun (Base $H) -Env @{ FAKE_CLI_MODELS = 'x1,x2' }
             $r.Json.status | Should -Be 'unavailable'
             $r.Json.error | Should -Match 'm1'
             $r.Run | Should -BeNullOrEmpty
         }
-        It 'claude reporting a different model than the one asked for' {
-            $r = Invoke-AgentRun (Base 'claude') -Env @{ FAKE_CLI_MODE = 'wrongmodel' }
+        It '<H> reporting a different model than the one asked for' -ForEach @(@{ H = 'claude' }, @{ H = 'antigravity' }) {
+            $r = Invoke-AgentRun (Base $H) -Env @{ FAKE_CLI_MODE = 'wrongmodel' }
             $r.Json.status | Should -Be 'unavailable'
             $r.Json.model | Should -Be 'some-other-model'
         }
@@ -511,7 +536,7 @@ Describe 'agent-run.<Kind>' -ForEach @(@{ Kind = 'ps1' }, @{ Kind = 'sh' }) {
         }
     }
 
-    Context 'failures' -ForEach @(@{ H = 'claude' }, @{ H = 'codex' }, @{ H = 'cursor' }) {
+    Context 'failures' -ForEach @(@{ H = 'claude' }, @{ H = 'codex' }, @{ H = 'cursor' }, @{ H = 'antigravity' }) {
         It '<H>: malformed output is invalid-output' {
             $r = Invoke-AgentRun (Base $H) -Env @{ FAKE_CLI_MODE = 'malformed' }
             $r.Json.status | Should -Be 'invalid-output'
@@ -524,20 +549,29 @@ Describe 'agent-run.<Kind>' -ForEach @(@{ Kind = 'ps1' }, @{ Kind = 'sh' }) {
         }
     }
 
+    Context 'antigravity ends a turn without a reply when it refuses a tool call' {
+        It 'is failed, with the refused action named' {
+            $r = Invoke-AgentRun (Base 'antigravity') -Env @{ FAKE_CLI_MODE = 'denied' }
+            $r.Json.status | Should -Be 'failed'
+            $r.Json.error | Should -Match 'refused a tool call \(command\)'
+            $r.Json.sessionId | Should -Be '11111111-2222-3333-4444-555555555555'
+        }
+    }
+
     Context 'schema' {
         BeforeAll {
             $script:Schema = Join-Path $Root 'result schema.json'
             '{"type":"object","properties":{"verdict":{"type":"string","enum":["APPROVE","CHANGES"]}},"required":["verdict"]}' |
                 Set-Content -LiteralPath $Schema
         }
-        It '<H>: a valid result is ok and the out file holds the JSON' -ForEach @(@{ H = 'claude' }, @{ H = 'codex' }, @{ H = 'cursor' }) {
+        It '<H>: a valid result is ok and the out file holds the JSON' -ForEach @(@{ H = 'claude' }, @{ H = 'codex' }, @{ H = 'cursor' }, @{ H = 'antigravity' }) {
             $out = New-OutFile
             $a = @('-Harness', $H, '-Model', 'm1', '-WorkDir', $Repo, '-PromptFile', $Prompt, '-OutFile', $out, '-SchemaFile', $Schema)
             $r = Invoke-AgentRun $a -Env @{ FAKE_CLI_RESULT = '{"verdict":"APPROVE"}' }
             $r.Json.status | Should -Be 'ok'
             (Get-Content -LiteralPath $out -Raw | ConvertFrom-Json).verdict | Should -Be 'APPROVE'
         }
-        It '<H>: a result that fails the schema is invalid-output' -ForEach @(@{ H = 'claude' }, @{ H = 'codex' }, @{ H = 'cursor' }) {
+        It '<H>: a result that fails the schema is invalid-output' -ForEach @(@{ H = 'claude' }, @{ H = 'codex' }, @{ H = 'cursor' }, @{ H = 'antigravity' }) {
             $a = @('-Harness', $H, '-Model', 'm1', '-WorkDir', $Repo, '-PromptFile', $Prompt, '-OutFile', (New-OutFile), '-SchemaFile', $Schema)
             $r = Invoke-AgentRun $a -Env @{ FAKE_CLI_RESULT = '{"verdict":"MAYBE"}' }
             $r.Json.status | Should -Be 'invalid-output'
@@ -547,6 +581,10 @@ Describe 'agent-run.<Kind>' -ForEach @(@{ Kind = 'ps1' }, @{ Kind = 'sh' }) {
             (Invoke-AgentRun $a -Env @{ FAKE_CLI_RESULT = '{"verdict":"APPROVE"}' }).Run.args | Should -Contain '--output-schema'
             $a[1] = 'claude'
             (Invoke-AgentRun $a -Env @{ FAKE_CLI_RESULT = '{"verdict":"APPROVE"}' }).Run.args | Should -Contain '--json-schema'
+            $a[1] = 'antigravity'
+            $r = Invoke-AgentRun $a -Env @{ FAKE_CLI_RESULT = '{"verdict":"APPROVE"}' }
+            $r.Run.args[[array]::IndexOf($r.Run.args, '--json-schema') + 1] | Should -Be (Resolve-Path -LiteralPath $Schema).Path
+            $r.Run.stdin | Should -Not -Match '"enum"'
         }
         It 'cursor has no schema flag, so the schema goes into the brief' {
             $a = @('-Harness', 'cursor', '-Model', 'm1', '-WorkDir', $Repo, '-PromptFile', $Prompt, '-OutFile', (New-OutFile), '-SchemaFile', $Schema)
@@ -575,7 +613,14 @@ Describe 'agent-run.<Kind>' -ForEach @(@{ Kind = 'ps1' }, @{ Kind = 'sh' }) {
             $a = (Invoke-AgentRun ((Base 'cursor') + @('-ResumeId', 'abc-123'))).Run.args
             $a[[array]::IndexOf($a, '--resume') + 1] | Should -Be 'abc-123'
         }
-        It 'a new run returns the session id the CLI reports' -ForEach @(@{ H = 'claude' }, @{ H = 'codex' }, @{ H = 'cursor' }) {
+        It 'antigravity resumes with --conversation, keeps the sandbox, and returns the conversation id' {
+            $r = Invoke-AgentRun ((Base 'antigravity') + @('-ResumeId', 'abc-123'))
+            $a = $r.Run.args
+            $a[[array]::IndexOf($a, '--conversation') + 1] | Should -Be 'abc-123'
+            $a | Should -Contain '--sandbox'
+            $r.Json.sessionId | Should -Be 'abc-123'
+        }
+        It 'a new run returns the session id the CLI reports' -ForEach @(@{ H = 'claude' }, @{ H = 'codex' }, @{ H = 'cursor' }, @{ H = 'antigravity' }) {
             (Invoke-AgentRun (Base $H)).Json.sessionId | Should -Be '11111111-2222-3333-4444-555555555555'
         }
     }
@@ -598,6 +643,11 @@ Describe 'agent-run.<Kind>' -ForEach @(@{ Kind = 'ps1' }, @{ Kind = 'sh' }) {
             $r.ExitCode | Should -Be 2
             $r.Json.status | Should -Be 'failed'
         }
+        It 'antigravity is a harness, not a host' {
+            $r = Invoke-AgentRun @('-Role', 'planner', '-HostHarness', 'antigravity', '-RoleFile', $RoleFile, '-WorkDir', $Repo, '-PromptFile', $Prompt, '-OutFile', (New-OutFile))
+            $r.ExitCode | Should -Be 2
+            $r.Json.error | Should -Match 'HostHarness'
+        }
         It 'a missing prompt file' {
             $r = Invoke-AgentRun @('-Harness', 'claude', '-Model', 'm1', '-WorkDir', $Repo, '-PromptFile', (Join-Path $Root 'none.md'), '-OutFile', (New-OutFile))
             $r.ExitCode | Should -Be 2
@@ -608,7 +658,7 @@ Describe 'agent-run.<Kind>' -ForEach @(@{ Kind = 'ps1' }, @{ Kind = 'sh' }) {
         It 'reports every installed CLI and passes when all flags exist' {
             $r = Invoke-AgentRun @('-Check')
             $r.Json.status | Should -Be 'ok'
-            @($r.Json.clis).Count | Should -Be 3
+            @($r.Json.clis).Count | Should -Be 4
             $r.Json.clis | ForEach-Object { $_.installed | Should -BeTrue; @($_.missingFlags).Count | Should -Be 0 }
         }
         It 'names a flag that has gone missing' {

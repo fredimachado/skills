@@ -180,7 +180,8 @@ Describe 'install.<Kind>' -ForEach @(@{ Kind = 'ps1' }, @{ Kind = 'sh' }) {
                 ''                                   # no coder-simple fallback
                 'claude', 'model-m', ''              # coder-moderate
                 ''                                   # no coder-moderate fallback
-                ''                                   # coder-complex: left unavailable
+                'antigravity', 'model-g'             # coder-complex: antigravity asks no effort
+                ''                                   # no coder-complex fallback
                 'bogus', 'cursor', 'model-c'         # reviewer: an unknown harness is asked again; cursor asks no effort
                 ''                                   # no reviewer fallback
                 'claude', '2', 'max'                 # council-a: the second listed model
@@ -195,8 +196,11 @@ Describe 'install.<Kind>' -ForEach @(@{ Kind = 'ps1' }, @{ Kind = 'sh' }) {
             )
             $r = Invoke-Install $Kind @($t) -HomeDir $h -Answers $answers -Ask
             $r.Code | Should -Be 0
-            $r.Text | Should -Match 'harness is claude, codex or cursor; - leaves the role to the next coder role\.'
-            $r.Text | Should -Match 'harness is claude, codex or cursor; - leaves the role unavailable\.'
+            $r.Text | Should -Match 'harness is claude, codex, cursor or antigravity; - leaves the role to the next coder role\.'
+            $r.Text | Should -Match 'harness is claude, codex, cursor or antigravity; - leaves the role unavailable\.'
+            $r.Text | Should -Match '`agy models` lists them'
+            # Antigravity is a harness to delegate to, not a host that runs these skills.
+            $r.Text | Should -Not -Match 'when antigravity runs the session'
             $r.Text | Should -Match 'a model is needed'
             $r.Text | Should -Match 'codex debug models'
             $r.Text | Should -Match 'there is no 99 in the list'
@@ -206,7 +210,9 @@ Describe 'install.<Kind>' -ForEach @(@{ Kind = 'ps1' }, @{ Kind = 'sh' }) {
             Get-LinkTarget (Join-Path $t 'plan') | Should -Be (Join-Path $SkillsDir 'plan')
             $doc = Read-RoleFile $h
             $doc['$comment'] | Should -Match ([regex]::Escape($RolesFlag[$Kind]))
-            @($doc.roles.Keys) | Should -Be @('planner', 'coder-simple', 'coder-moderate', 'reviewer', 'council-a', 'council-b')
+            @($doc.roles.Keys) | Should -Be @('planner', 'coder-simple', 'coder-moderate', 'coder-complex', 'reviewer', 'council-a', 'council-b')
+            "$($doc.roles['coder-complex'].harness)/$($doc.roles['coder-complex'].model)" | Should -Be 'antigravity/model-g'
+            $doc.roles['coder-complex'].Contains('effort') | Should -BeFalse
             "$($doc.roles['coder-moderate'].harness)/$($doc.roles['coder-moderate'].model)" | Should -Be 'claude/model-m'
             $doc.roles.planner | Should -BeOfType [System.Collections.IDictionary]
             "$($doc.roles.planner.harness)/$($doc.roles.planner.model)/$($doc.roles.planner.effort)" | Should -Be 'claude/model-a/high'

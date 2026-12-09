@@ -65,7 +65,9 @@ no agent type and spawn `general-purpose`, which has the parent's tools.
 So on every host a native read-only role rests on its brief. The CLI route
 enforces read-only with each CLI's own flag, and the script (`agent-run.ps1` or `agent-run.sh`) fails a
 read-only run that changed the work directory. What each CLI's read-only
-mode still allows is in `claude-cli.md`, `codex-cli.md` and `cursor-cli.md`.
+mode still allows is in `claude-cli.md`, `codex-cli.md`, `cursor-cli.md` and
+`antigravity-cli.md`. Antigravity has no row in this file: it runs only as a
+delegate through the CLI route, never as the host.
 
 ## Run the CLI route
 

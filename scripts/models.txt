@@ -1,7 +1,7 @@
 # Models the install questions offer for each harness, as "<harness> <model>", in menu order.
 # Each model is spelled exactly as its harness takes it. The questions also accept a model
 # that is not here, so a missing one only costs typing; add it here to offer it.
-# Cursor models carry their effort in the name, so no effort is asked for them.
+# Cursor and Antigravity models carry their effort in the name, so no effort is asked for them.
 
 claude claude-fable-5-2
 claude claude-opus-5-5
@@ -41,3 +41,21 @@ cursor grok-4.7-medium
 cursor grok-4.7-medium-fast
 cursor grok-4.7-low
 cursor grok-4.7-low-fast
+
+antigravity gemini-4-neon-xhigh
+antigravity gemini-4-neon-high
+antigravity gemini-4-neon-medium
+antigravity gemini-4-neon-low
+antigravity gemini-4-hydrogen-xhigh
+antigravity gemini-4-hydrogen-high
+antigravity gemini-4-hydrogen-medium
+antigravity gemini-4-hydrogen-low
+antigravity gemini-4-carbon-high
+antigravity gemini-4-carbon-medium
+antigravity gemini-4-carbon-low
+antigravity claude-opus-5-5-high
+antigravity claude-opus-5-5-medium
+antigravity claude-opus-5-5-low
+antigravity claude-sonnet-5-5-high
+antigravity claude-sonnet-5-5-medium
+antigravity claude-sonnet-5-5-low

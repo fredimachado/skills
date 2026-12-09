@@ -45,7 +45,8 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version 3.0
 $GuardVariable = 'AGENT_SKILLS_DELEGATE'
-$Harnesses = 'claude', 'codex', 'cursor'
+$Harnesses = 'claude', 'codex', 'cursor', 'antigravity'
+$Hosts = 'claude', 'codex', 'cursor'   # harnesses these skills run in; antigravity is only a delegate
 $CoderRoles = 'coder-mechanical', 'coder-simple', 'coder-moderate', 'coder-complex'   # lowest first
 $clock = [Diagnostics.Stopwatch]::StartNew()
 
@@ -130,7 +131,7 @@ function Test-QuotaMessage([string] $Message) {
     $prefix = '^(?:Error:\s*)?'
     $messageText = $Message.Trim()
     $messageText -match "${prefix}You(?:'|’)ve (?:hit|reached) your (?:usage|session|5-hour|weekly|Opus|Sonnet|Fable) limit\b" -or
-        $messageText -match "${prefix}(?:You(?:'|’)ve hit your limit\s+·\s+resets|5-hour limit reached)\b" -or
+        $messageText -match "${prefix}(?:You(?:'|’)ve hit your limit\s+·\s+resets|5-hour (?:usage )?limit reached)\b" -or
         $messageText -match "${prefix}(?:Your workspace is out of credits\.|You hit your spend cap set in your workspace\.)"
 }
 
@@ -316,6 +317,67 @@ $Adapters = @{
                Quota = $isError -and (Test-QuotaError (Get-Field $j 'error') $message) }
         }
     }
+
+    antigravity = @{
+        Command = 'agy'
+        Help = @(@{ Args = @('--help'); Flags = @('--input-format', '--output-format', '--model', '--effort', '--conversation',
+                    '--json-schema', '--add-dir', '--sandbox', '--settings', '--dangerously-skip-permissions',
+                    '--disable-slash-commands', 'models', 'usage') })
+        SignedIn = {
+            param($L)
+            $r = Invoke-Launcher $L @('usage') $null '' 60
+            return ($r.ExitCode -eq 0 -and "$($r.Stdout)$($r.Stderr)" -notmatch 'not (logged|signed) in|unauthenticated')
+        }
+        Models = {
+            param($L)
+            $r = Invoke-Launcher $L @('models') $null '' 60
+            if ($r.ExitCode -ne 0) { return $null }
+            # The ids carry their effort (<model>-high); the name without it takes -Effort instead.
+            $ids = @($r.Stdout -split "`n" | ForEach-Object { if ($_ -match '^(\S+)\t') { $Matches[1] } })
+            @($ids) + @($ids | ForEach-Object { $_ -replace '-(none|low|medium|high|xhigh|max)$', '' }) | Select-Object -Unique
+        }
+        Build = {
+            param($C)
+            # -p takes the prompt as an argument: the brief goes on stdin as one stream-json message instead.
+            $a = @('--input-format', 'stream-json', '--output-format', 'stream-json', '--disable-slash-commands', '--model', $C.Model)
+            if ($C.Effort) { $a += '--effort', $C.Effort }
+            if ($C.ResumeId) { $a += '--conversation', $C.ResumeId }
+            if ($C.SchemaFile) { $a += '--json-schema', $C.SchemaFile }
+            foreach ($d in $C.ReadDirs) { $a += '--add-dir', $d }
+            # --mode plan does not stop file writes: read-only is the terminal sandbox plus a deny rule.
+            $a += if ($C.Mode -eq 'write') { @('--dangerously-skip-permissions', '--sandbox=false') }
+                  else { @('--sandbox', '--settings', '{"permissions":{"deny":["write_file(*)"]}}') }
+            $message = [ordered]@{ event = 'user'; message = [ordered]@{ role = 'user'; content = $C.Prompt } }
+            @{ Args = $a; Cwd = $C.WorkDir; Stdin = ($message | ConvertTo-Json -Compress -Depth 5) + "`n" }
+        }
+        Parse = {
+            param($C, $R)
+            $j = $null; $model = ''
+            foreach ($line in ($R.Stdout -split "`n")) {
+                $e = ConvertFrom-JsonOrNull $line
+                switch (Get-Field $e 'event') {
+                    'init' { $model = [string](Get-Field (Get-Field $e 'init') 'model') }
+                    'result' { $j = Get-Field $e 'result' }
+                }
+            }
+            if (-not $j) { return @{ Invalid = 'no JSON result on stdout' } }
+            $status = [string](Get-Field $j 'status')
+            $message = [string](Get-Field $j 'error')
+            $text = [string](Get-Field $j 'response')
+            $structured = Get-Field $j 'structured_output'
+            if ($C.Schema) { $text = if ($null -ne $structured) { $structured | ConvertTo-Json -Depth 50 } else { '' } }
+            $session = [string](Get-Field $j 'conversation_id')
+            $failure = ''
+            if ($status -ne 'SUCCESS') { $failure = "agy reported $($status): $message" }
+            elseif (-not $text -and (Get-Field $j 'denied_actions')) {
+                # A refused tool call ends a headless turn without a reply.
+                $denied = @(Get-Field $j 'denied_actions' | ForEach-Object { Get-Field $_ 'action' }) -join ', '
+                $failure = "agy refused a tool call ($denied) and ended the turn without a reply."
+            }
+            @{ Text = $text; SessionId = $(if ($session) { $session } else { $C.ResumeId }); Model = $model
+               Error = $failure; Quota = $status -ne 'SUCCESS' -and (Test-QuotaMessage $message) }
+        }
+    }
 }
 
 # ---------------------------------------------------------------- -Check
@@ -354,7 +416,7 @@ if (-not $WorkDir -or -not (Test-Path -LiteralPath $WorkDir -PathType Container)
 if (-not $PromptFile -or -not (Test-Path -LiteralPath $PromptFile -PathType Leaf)) { Fail-Arguments "-PromptFile '$PromptFile' does not exist." }
 if (-not $OutFile) { Fail-Arguments '-OutFile is required.' }
 if ($SchemaFile -and -not (Test-Path -LiteralPath $SchemaFile -PathType Leaf)) { Fail-Arguments "-SchemaFile '$SchemaFile' does not exist." }
-if ($HostHarness -and $HostHarness -notin $Harnesses) { Fail-Arguments "-HostHarness must be one of $($Harnesses -join ', ')." }
+if ($HostHarness -and $HostHarness -notin $Hosts) { Fail-Arguments "-HostHarness must be one of $($Hosts -join ', ')." }
 if ($Fallback -and (-not $Role -or $Harness -or $Model -or $Effort)) {
     Fail-Arguments '-Fallback needs -Role and cannot be combined with -Harness, -Model or -Effort.'
 }
@@ -491,7 +553,7 @@ if ($r.ExitCode -ne 0) {
     $why = if ($parsed.ContainsKey('Error') -and $parsed.Error) { $parsed.Error }
            else { (($r.Stderr.Trim() -split "`n") | Select-Object -Last 5) -join ' ' }
     if ($why.Length -gt 600) { $why = $why.Substring(0, 600) + ' ...' }
-    if ("$($r.Stderr)$($r.Stdout)" -match '(?i)cannot use this model|model\b.*\b(not (found|available|supported)|does not exist|invalid|unknown)') {
+    if ("$($r.Stderr)$($r.Stdout)" -match '(?i)cannot use this model|invalid model selection|model\b.*\b(not (found|available|supported)|does not exist|invalid|unknown)') {
         Complete 'unavailable' "$($adapter.Command) rejected model '$Model': $why"
     }
     Complete 'failed' "$($adapter.Command) exited with $($r.ExitCode): $why"

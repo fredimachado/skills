@@ -18,15 +18,16 @@ job going after the primary reaches its cap. If a provider refuses a task outrig
 the same fallback can take it over, once you say yes.
 
 It also lets one tool hand work to another. A session in Claude Code can run a reviewer in
-Codex, or a coder in Cursor.
+Codex, a coder in Cursor, or a reviewer in the Antigravity CLI (`agy`).
 
 ## How it works
 
 Some words first. A **role** is a job name: `planner`, `reviewer`, `council-a`,
 `council-b`, and four coder roles, from the easiest work to the hardest:
 `coder-mechanical`, `coder-simple`, `coder-moderate`, `coder-complex`. A **harness** is
-the agent tool that runs a model: Claude Code, Codex or Cursor. The **host** is the
-harness your session runs in.
+the agent tool that runs a model: Claude Code, Codex, Cursor or the Antigravity CLI. The
+**host** is the harness your session runs in. Antigravity is only ever a helper: these
+skills run in the other three, and hand work to Antigravity through its command line.
 
 1. **Resolve the role.** It reads `~/.agents/roles.json`, which maps each role to a
    harness, a model, an optional effort level and an optional fallback with its own

@@ -5,7 +5,7 @@
 # Start it as: sh <absolute path>/agent-run.sh -Harness claude -Model <model> ...
 # Parameters (spelled as in agent-run.ps1, case-insensitive):
 #   -Role <role> -HostHarness claude|codex|cursor [-Fallback]   resolve from -RoleFile
-#   -Harness claude|codex|cursor -Model <model> -Effort <level>
+#   -Harness claude|codex|cursor|antigravity -Model <model> -Effort <level>
 #   -Mode read-only|write -WorkDir <dir> -PromptFile <file> -OutFile <file>
 #   -SchemaFile <file> -ResumeId <id> -ReadDir <dir:dir...> -TimeoutSec <n> (default 1800)
 #   -RoleFile <file> (default ~/.agents/roles.json) -Check
@@ -30,7 +30,7 @@
 set -u
 unset CDPATH
 GUARD=AGENT_SKILLS_DELEGATE
-HARNESSES='claude codex cursor'
+HARNESSES='claude codex cursor antigravity'
 CODER_ROLES='coder-mechanical coder-simple coder-moderate coder-complex'   # lowest first
 started=$(date +%s)
 nl='
@@ -191,7 +191,7 @@ run_quick() { run_cli "$PWD" "$tmp/empty" 60 "$@"; }   # a status, version or he
 CLAUDE_READ_ONLY_TOOLS='Read,Grep,Glob,Bash'
 
 adapter_command() {
-    case $1 in claude) echo claude ;; codex) echo codex ;; cursor) echo cursor-agent ;; esac
+    case $1 in claude) echo claude ;; codex) echo codex ;; cursor) echo cursor-agent ;; antigravity) echo agy ;; esac
 }
 
 # Help probes: lines of "<help arguments>|<flags>", split on spaces.
@@ -202,6 +202,7 @@ adapter_help() {
             echo 'exec --help|-m -s -C --json -o --output-schema -c resume --dangerously-bypass-approvals-and-sandbox'
             echo 'exec resume --help|-m --json -o --output-schema -c --dangerously-bypass-approvals-and-sandbox' ;;
         cursor) echo '--help|-p --model --mode -f --sandbox --trust --workspace --output-format --resume --list-models --add-dir' ;;
+        antigravity) echo '--help|--input-format --output-format --model --effort --conversation --json-schema --add-dir --sandbox --settings --dangerously-skip-permissions --disable-slash-commands models usage' ;;
     esac
 }
 
@@ -215,6 +216,9 @@ signed_in() {   # harness launcher
             [ "$run_code" = 0 ] && ! cat "$tmp/stdout" "$tmp/stderr" | grep -qi 'not logged in' ;;
         cursor)
             run_quick "$2" status
+            [ "$run_code" = 0 ] && ! cat "$tmp/stdout" "$tmp/stderr" | grep -qiE 'not (logged|signed) in|unauthenticated' ;;
+        antigravity)
+            run_quick "$2" usage
             [ "$run_code" = 0 ] && ! cat "$tmp/stdout" "$tmp/stderr" | grep -qiE 'not (logged|signed) in|unauthenticated' ;;
     esac
 }
@@ -235,6 +239,12 @@ offered_models() {   # harness launcher
             [ "$run_code" = 0 ] || return 1
             tr -d '\r' <"$tmp/stdout" |
                 sed -n 's/^[[:space:]]*\([^[:space:]]\{1,\}\)[[:space:]]\{1,\}-[[:space:]].*/\1/p' ;;
+        antigravity)
+            run_quick "$2" models
+            [ "$run_code" = 0 ] || return 1
+            # The ids carry their effort (<model>-high); the name without it takes -Effort instead.
+            tr -d '\r' <"$tmp/stdout" | awk -F '\t' 'NF > 1 && $1 !~ /[[:space:]]/ {
+                print $1; base = $1; sub(/-(none|low|medium|high|xhigh|max)$/, "", base); print base }' ;;
     esac
 }
 
@@ -297,6 +307,23 @@ build_args() {
                     printf '\n\nReply with only one JSON object, no other text, that validates against this JSON Schema:\n%s\n' "$schema"
                 } >"$run_stdin"
             fi ;;
+        antigravity)
+            # -p takes the prompt as an argument: the brief goes on stdin as one stream-json message instead.
+            set -- --input-format stream-json --output-format stream-json --disable-slash-commands --model "$Model"
+            [ -n "$Effort" ] && set -- "$@" --effort "$Effort"
+            [ -n "$ResumeId" ] && set -- "$@" --conversation "$ResumeId"
+            [ -n "$schema_file" ] && set -- "$@" --json-schema "$schema_file"
+            set -f; IFS=$nl
+            for d in $read_dirs; do set -- "$@" --add-dir "$d"; done
+            unset IFS; set +f
+            # --mode plan does not stop file writes: read-only is the terminal sandbox plus a deny rule.
+            if [ "$Mode" = write ]; then
+                set -- "$@" --dangerously-skip-permissions --sandbox=false
+            else
+                set -- "$@" --sandbox --settings '{"permissions":{"deny":["write_file(*)"]}}'
+            fi
+            run_stdin="$tmp/brief.jsonl"
+            jq -nc --rawfile brief "$PromptFile" '{event: "user", message: {role: "user", content: $brief}}' >"$run_stdin" ;;
     esac
     # Hand the arguments back one per line (none contains a newline: the schema is compact JSON).
     : >"$tmp/args"
@@ -314,7 +341,7 @@ quota_message() {
     boundary='([^[:alnum:]_]|$)'
     grep -qiE \
         -e "${prefix}You('|’)ve (hit|reached) your (usage|session|5-hour|weekly|Opus|Sonnet|Fable) limit${boundary}" \
-        -e "${prefix}(You('|’)ve hit your limit[[:space:]]+·[[:space:]]+resets|5-hour limit reached)${boundary}" \
+        -e "${prefix}(You('|’)ve hit your limit[[:space:]]+·[[:space:]]+resets|5-hour (usage )?limit reached)${boundary}" \
         -e "${prefix}(Your workspace is out of credits\.|You hit your spend cap set in your workspace\.)"
 }
 
@@ -391,6 +418,31 @@ parse_run() {
                 message=$(jq -r "$as_text"'.result | as_text' "$tmp/result.json")
                 p_error="cursor reported an error: $message"
                 if quota_error "$(jq -c '.error' "$tmp/result.json")" "$message"; then p_quota=1; fi
+            fi ;;
+        antigravity)
+            jq -cR 'fromjson? | objects | select(.event == "result") | .result | objects' "$tmp/stdout" 2>/dev/null |
+                tail -n 1 >"$tmp/result.json"
+            if [ ! -s "$tmp/result.json" ]; then p_invalid='no JSON result on stdout'; return; fi
+            p_model=$(jq -rR 'fromjson? | objects | select(.event == "init") | .init.model // "" | tostring' \
+                "$tmp/stdout" 2>/dev/null | tail -n 1)
+            if [ -n "$schema" ]; then
+                jq -j '.structured_output | if . == null then "" elif type == "string" then tojson else . end' \
+                    "$tmp/result.json" >"$tmp/text"
+            else
+                jq -j "$as_text"'.response | as_text' "$tmp/result.json" >"$tmp/text"
+            fi
+            p_has_text=1
+            p_session=$(jq -r "$as_text"'.conversation_id | as_text' "$tmp/result.json")
+            p_session=${p_session:-$ResumeId}
+            status=$(jq -r "$as_text"'.status | as_text' "$tmp/result.json")
+            message=$(jq -r "$as_text"'.error | as_text' "$tmp/result.json")
+            if [ "$status" != SUCCESS ]; then
+                p_error="agy reported $status: $message"
+                if printf '%s\n' "$message" | awk 'NF { print; exit }' | quota_message; then p_quota=1; fi
+            elif [ ! -s "$tmp/text" ] && jq -e '(.denied_actions // []) | length > 0' "$tmp/result.json" >/dev/null 2>&1; then
+                # A refused tool call ends a headless turn without a reply.
+                denied=$(jq -r '[.denied_actions[] | .action? // "" | tostring] | join(", ")' "$tmp/result.json")
+                p_error="agy refused a tool call ($denied) and ended the turn without a reply."
             fi ;;
     esac
 }
@@ -537,7 +589,7 @@ if [ -n "$Role" ]; then
     role_entry=$(printf '%s\n' "$resolved" | jq -c --argjson fallback "$Fallback" '
             if $fallback == 1 then (try .entry.fallback catch null) else .entry end')
     if [ "$Fallback" = 1 ] && ! printf '%s\n' "$role_entry" | jq -e 'objects
-        | (.harness | strings | IN("claude", "codex", "cursor")) and (.model | strings | test("\\S"))' >/dev/null 2>&1; then
+        | (.harness | strings | IN("claude", "codex", "cursor", "antigravity")) and (.model | strings | test("\\S"))' >/dev/null 2>&1; then
         finish unavailable "Role '$Role' on host '$HostHarness' has no valid fallback in '$RoleFile'."
     fi
     role_field() {
@@ -553,8 +605,8 @@ if [ -n "$Role" ]; then
     fi
 fi
 case $Harness in
-    claude|codex|cursor) ;;
-    *) fail_arguments "-Harness must be one of claude, codex, cursor, not '$Harness'." ;;
+    claude|codex|cursor|antigravity) ;;
+    *) fail_arguments "-Harness must be one of claude, codex, cursor, antigravity, not '$Harness'." ;;
 esac
 [ -n "$Model" ] || fail_arguments 'Pass -Model or a -Role that sets one.'
 
@@ -659,7 +711,7 @@ if [ "$run_code" != 0 ]; then
             }')
     fi
     why=$(jq -nr --arg w "$why" 'if ($w | length) > 600 then $w[:600] + " ..." else $w end')
-    if cat "$tmp/stderr" "$tmp/stdout" | grep -qiE 'cannot use this model|model[^[:alnum:]_](.*[^[:alnum:]_])?(not (found|available|supported)|does not exist|invalid|unknown)'; then
+    if cat "$tmp/stderr" "$tmp/stdout" | grep -qiE 'cannot use this model|invalid model selection|model[^[:alnum:]_](.*[^[:alnum:]_])?(not (found|available|supported)|does not exist|invalid|unknown)'; then
         finish unavailable "$cmd rejected model '$Model': $why"
     fi
     finish failed "$cmd exited with $run_code: $why"

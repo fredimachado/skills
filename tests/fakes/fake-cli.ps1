@@ -1,10 +1,11 @@
-# Fake claude / codex / cursor-agent for the agent-run.ps1 tests.
+# Fake claude / codex / cursor-agent / agy for the agent-run.ps1 tests.
 # The first argument names the CLI being faked; the rest are its arguments.
 # Behaviour comes from environment variables so a test can set it per run:
 #   FAKE_CLI_LOG       file to append one JSON line per call (args, cwd, stdin, guard)
 #   FAKE_CLI_MODE      ok | malformed | hang | fail | refusemodel | signedout | wrongmodel | scribble
 #                      (scribble writes scribble.txt in the working directory, then succeeds)
 #                      quota | quota-stderr | quota-scribble | transient
+#                      denied (agy: a refused tool call ends the turn with no reply)
 #   FAKE_CLI_RESULT    final message text (default "fake result")
 #   FAKE_CLI_MODELS    comma-separated models the CLI offers
 #   FAKE_CLI_HELP_DROP a flag to leave out of --help output
@@ -30,7 +31,8 @@ function Get-ArgValue([string] $name) {
 }
 
 $isRun = ($cli -eq 'codex' -and $rest[0] -eq 'exec' -and $rest -notcontains '--help') -or
-         ($cli -ne 'codex' -and ($rest -contains '-p'))
+         ($cli -eq 'agy' -and $rest -contains '--input-format') -or
+         ($cli -notin 'codex', 'agy' -and ($rest -contains '-p'))
 $stdin = if ($isRun) { [Console]::In.ReadToEnd() } else { '' }
 
 if ($env:FAKE_CLI_LOG) {
@@ -87,6 +89,23 @@ switch ($cli) {
             'Logged in as someone'; exit 0
         }
     }
+    'agy' {
+        if ($rest -contains '--help') {
+            Write-Help '--input-format', '--output-format', '--model', '--effort', '--conversation', '--json-schema',
+                '--add-dir', '--sandbox', '--settings', '--dangerously-skip-permissions', '--disable-slash-commands',
+                'models', 'usage'
+            exit 0
+        }
+        if ($rest[0] -eq 'models') {
+            'Fetching available models...'
+            $models | ForEach-Object { "$_-high`t$_ (High)" }
+            exit 0
+        }
+        if ($rest[0] -eq 'usage') {
+            if ($mode -eq 'signedout') { [Console]::Error.WriteLine('error: not signed in'); exit 1 }
+            "Gemini Models`tWeekly Limit Remaining`t100%"; exit 0
+        }
+    }
 }
 
 # A run.
@@ -126,6 +145,11 @@ if ($mode -in 'quota', 'quota-scribble') {
                result = "You've hit your usage limit." } | ConvertTo-Json -Compress
             exit 1
         }
+        'agy' {
+            @{ event = 'result'; result = @{ conversation_id = $session; status = 'ERROR'; response = ''
+               error = '5-hour usage limit reached' } } | ConvertTo-Json -Compress -Depth 5
+            exit 1
+        }
     }
 }
 
@@ -150,6 +174,17 @@ switch ($cli) {
     'cursor-agent' {
         [ordered]@{ type = 'result'; subtype = 'success'; is_error = $false; result = $result
             session_id = (Get-ArgValue '--resume') ?? $session } | ConvertTo-Json -Compress
+    }
+    'agy' {
+        # The brief arrives as one stream-json user message; a run without one fails as agy does.
+        if (-not ($stdin | ConvertFrom-Json).message.content) { [Console]::Error.WriteLine('error: empty prompt'); exit 1 }
+        $conversation = (Get-ArgValue '--conversation') ?? $session
+        $model = if ($mode -eq 'wrongmodel') { 'some-other-model' } else { Get-ArgValue '--model' }
+        @{ event = 'init'; conversation_id = $conversation; init = @{ model = $model } } | ConvertTo-Json -Compress
+        $out = [ordered]@{ conversation_id = $conversation; status = 'SUCCESS'; response = $result; num_turns = 1 }
+        if ($mode -eq 'denied') { $out.response = ''; $out.denied_actions = @(@{ action = 'command'; display_name = 'Bash' }) }
+        if ($rest -contains '--json-schema') { $out.structured_output = ($result | ConvertFrom-Json) }
+        @{ event = 'result'; result = $out } | ConvertTo-Json -Compress -Depth 5
     }
 }
 exit 0

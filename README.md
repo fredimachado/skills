@@ -93,8 +93,10 @@ for each role. The install scripts under "Working on this repository" ask for th
 the models in [scripts/models.txt](scripts/models.txt) by number, and write it; otherwise
 copy [roles.example.json](skills/delegate/roles.example.json) there and fill it in. Give
 each model exactly as its harness takes it (an id or alias, not a display name): Codex
-lists them with `codex debug models`, Cursor with `cursor-agent --list-models`, and
-Claude Code with `/model`. Cursor models carry their effort in the name. Each role can
+lists them with `codex debug models`, Cursor with `cursor-agent --list-models`,
+Antigravity with `agy models`, and Claude Code with `/model`. Cursor and Antigravity
+models carry their effort in the name. A role can also run on the Antigravity CLI
+(`agy`, harness `antigravity`), which these skills hand work to but do not run in. Each role can
 have one fallback with its own harness, model and effort. It runs on a confirmed usage
 cap, or, once you agree, for a task the provider refused. A host override replaces the whole role, including its fallback. There are four coder
 roles, from `coder-mechanical` up to `coder-complex`, so each level of difficulty can have
@@ -133,12 +135,12 @@ If someone asks you to install this repository's skills:
    `install.sh --roles`. Otherwise ask
    them, for each role (planner, coder-mechanical, coder-simple, coder-moderate,
    coder-complex, reviewer, council-a, council-b; a coder role they skip runs on the next
-   coder role above it): the harness (claude, codex or cursor); the model, offering the names listed
+   coder role above it): the harness (claude, codex, cursor or antigravity); the model, offering the names listed
    for that harness in [scripts/models.txt](scripts/models.txt) or one they type exactly;
-   and an effort level, except for Cursor, whose models carry the effort in the name.
+   and an effort level, except for Cursor and Antigravity, whose models carry the effort in the name.
    Offer the same choices for one optional usage-quota fallback. Then
-   ask whether any harness should use different roles when it runs the session (host
-   overrides). Write `~/.agents/roles.json` in the shape of
+   ask whether claude, codex or cursor should use different roles when it runs the session (host
+   overrides; antigravity never runs the session). Write `~/.agents/roles.json` in the shape of
    [roles.example.json](skills/delegate/roles.example.json). If the file exists, show them
    the change before writing and keep the old one as `roles.json.bak`.
 4. **Check the result:** list `~/.claude/skills` and `~/.agents/skills`, and tell them to
@@ -177,7 +179,7 @@ once:
 `install` never replaces a real folder or a link that points elsewhere: it reports them
 and skips them. For the role file it asks, per role, for the harness, the model (a number
 from the list in `scripts/models.txt`, or any model typed) and an optional effort, except
-for Cursor, followed by an optional fallback (Enter keeps the current value, `-` clears it;
+for Cursor and Antigravity, followed by an optional fallback (Enter keeps the current value, `-` clears it;
 a coder role left without a harness runs on the next coder role above it), then for any host
 overrides, shows the result and writes it only after you confirm, keeping the previous
 version as `roles.json.bak`. The `.sh` version needs `jq` for this. `sync-apm` offers to

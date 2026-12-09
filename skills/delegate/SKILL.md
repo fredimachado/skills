@@ -18,7 +18,8 @@ optional effort, with one optional fallback.
 The host is the harness running this session: `claude` (Claude Code),
 `codex` (Codex CLI) or `cursor` (Cursor). You know which product you are; say
 it. Do not infer it from environment variables: variables from other
-harnesses leak into each other's sessions.
+harnesses leak into each other's sessions. Antigravity (`agy`) is a harness a
+role can run on, never a host: these skills do not run inside it.
 
 ## 2. Resolve the role
 
@@ -218,6 +219,6 @@ rely on them.
 - `scripts/agent-run.ps1` (Windows) and `scripts/agent-run.sh` (Linux, macOS;
   needs `jq`): the CLI route, with the same parameters and output. The
   `.ps1` header documents the contract.
-- `references/claude-cli.md`, `codex-cli.md`, `cursor-cli.md`: the flags the script uses
-  for each CLI, what read-only still allows, and the version they were
-  checked on.
+- `references/claude-cli.md`, `codex-cli.md`, `cursor-cli.md`,
+  `antigravity-cli.md`: the flags the script uses for each CLI, what
+  read-only still allows, and the version they were checked on.

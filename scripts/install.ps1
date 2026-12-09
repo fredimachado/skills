@@ -56,7 +56,9 @@ $roleNames = [ordered]@{
 }
 # A coder role left without a harness runs as the next coder role above it; the top one has none above.
 $inheritingRoles = 'coder-mechanical', 'coder-simple', 'coder-moderate'
-$harnesses = 'claude', 'codex', 'cursor'
+$harnesses = 'claude', 'codex', 'cursor', 'antigravity'
+# Harnesses that run a session with these skills, and so can have host overrides.
+$hosts = 'claude', 'codex', 'cursor'
 # The models offered per harness, from models.txt ("<harness> <model>" lines) next to this script.
 $models = @{}
 $modelsFile = Join-Path $PSScriptRoot 'models.txt'
@@ -72,6 +74,7 @@ $modelHints = @{
     claude = 'Claude Code shows them in /model'
     codex  = '`codex debug models` lists them'
     cursor = '`cursor-agent --list-models` lists them'
+    antigravity = '`agy models` lists them'
 }
 $newComment = 'Role file for the delegate skill. install.ps1 -Roles (Windows) or install.sh --roles (Linux, macOS) asks again to change it; the shape is in skills/delegate/roles.example.json.'
 
@@ -105,7 +108,7 @@ function Read-Entry($Current, [string] $NoneMeans, [string] $HarnessLabel = 'har
     while ($true) {
         $h = Read-Value $HarnessLabel $curH
         if (-not $h -or $h -in $harnesses) { break }
-        Say "  harness is claude, codex or cursor; - leaves the role $NoneMeans."
+        Say "  harness is claude, codex, cursor or antigravity; - leaves the role $NoneMeans."
     }
     if (-not $h) { return $null }
     # A model and an effort belong to one harness: offer them only when it is unchanged.
@@ -130,8 +133,8 @@ function Read-Entry($Current, [string] $NoneMeans, [string] $HarnessLabel = 'har
         if ($m) { break }
         Say '  a model is needed: pick one from the list, or type it.'
     }
-    # Cursor models carry their effort in the name (cursor-grok-4.5-high), so none is asked.
-    $e = if ($h -eq 'cursor') { '' } else { Read-Value 'effort (optional)' $(if ($same) { "$(Get-Prop $Current 'effort')" } else { '' }) }
+    # Cursor and Antigravity models carry their effort in the name (<model>-high), so none is asked.
+    $e = if ($h -in 'cursor', 'antigravity') { '' } else { Read-Value 'effort (optional)' $(if ($same) { "$(Get-Prop $Current 'effort')" } else { '' }) }
     $entry = [ordered]@{ harness = $h; model = $m }
     if ($e) { $entry.effort = $e }
     $entry
@@ -155,9 +158,10 @@ function Invoke-RoleSetup {
     }
     Say ''
     Say "Roles for the delegate skill, saved in $roleFile."
-    Say 'For each role: the harness (claude, codex or cursor), the model (pick one from the list,'
-    Say 'or type it exactly as that harness takes it: nothing translates a display name), and an'
-    Say 'effort level if you want one (not for cursor: its models carry the effort in the name).'
+    Say 'For each role: the harness (claude, codex, cursor or antigravity), the model (pick one from'
+    Say 'the list, or type it exactly as that harness takes it: nothing translates a display name),'
+    Say 'and an effort level if you want one (not for cursor or antigravity: their models carry the'
+    Say 'effort in the name).'
     Say 'Enter keeps the value in [brackets]; - clears it. A role with no harness is unavailable,'
     Say 'except a coder role: it runs as the next coder role below it in this list that has one.'
     Say 'An optional fallback runs only when the primary reaches its usage quota.'
@@ -176,9 +180,9 @@ function Invoke-RoleSetup {
     $oldOv = Get-Prop $doc 'hostOverrides'
     $newOv = [ordered]@{}
     if ($oldOv -is [pscustomobject]) {
-        foreach ($p in $oldOv.PSObject.Properties) { if ($p.Name -notin $harnesses) { $newOv[$p.Name] = $p.Value } }
+        foreach ($p in $oldOv.PSObject.Properties) { if ($p.Name -notin $hosts) { $newOv[$p.Name] = $p.Value } }
     }
-    foreach ($h in $harnesses) {
+    foreach ($h in $hosts) {
         $cur = Get-Prop $oldOv $h
         $has = $cur -is [pscustomobject] -and @($cur.PSObject.Properties).Count -gt 0
         Say ''
