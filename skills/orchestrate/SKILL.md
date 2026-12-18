@@ -130,26 +130,46 @@ The pull request can then show before and after.
 
 ### 4. Delegate
 
-Choose the role by the complexity of the task as briefed. Read the table
-from the bottom row up and take the first row with a sign that fits. In
-doubt between two roles, take the one further down the table.
+Choose the role by what the task as briefed leaves the coder to decide, and
+by what a miss would cost. The number of files it touches is not a sign: a
+rename across sixty files is still a rename. Read the table from the bottom
+row up and take the first row with a sign that fits. In doubt between two
+roles, take the one further down the table.
 
 | Role | Typical signs |
 |---|---|
-| `coder-mechanical` | The sketch is nearly the change: a rename, a config value, the same edit repeated, a test copied from an existing one. No decision is left to the coder, and build and tests alone prove it |
-| `coder-simple` | The sketch pins down data shapes and control flow; few files; follows a pattern already in the codebase; no new invariants; API unchanged |
-| `coder-moderate` | The sketch settles the design and leaves local choices: several modules, a pattern new to the codebase, an addition to an API, new error paths. No sign from the row below |
-| `coder-complex` | Concurrency or shared state, subtle invariants, migration, cross-cutting refactors, security-sensitive logic, API redesign, an ambiguous root cause, or design the sketch cannot fully settle |
+| `coder-mechanical` | The sketch is nearly the change: a rename, a config value or version stamp, the same edit repeated in any number of files, a test copied from an existing one, text the sketch gives word for word. No decision is left to the coder, and build and tests alone prove it |
+| `coder-simple` | The sketch pins down data shapes and control flow; follows a pattern already in the codebase; no new invariants; API unchanged |
+| `coder-moderate` | The sketch settles the design and leaves local choices: a pattern new to the codebase, an addition to an API, new error paths, reading a format another program defines, a fake, harness or CI job that other checks rely on, documentation whose facts the coder must establish from the code. No sign from the row below |
+| `coder-complex` | Concurrency or shared state, including a new deadline, timeout, retry or lock; subtle invariants; migration, or a procedure a user runs on live data; cross-cutting refactors; security-sensitive logic, including any check that refuses, gates or guards, where a miss passes silently; a fake or a guard test that stands in for one of these; API redesign |
+
+Two things are not signs for any row, because they are not coding yet:
+
+- **A cause nobody has seen.** Finding it is its own first task, an
+  investigation with no fix in it, run as `coder-complex`. The fix gets its
+  role from the table once the cause is known.
+- **A design the sketch cannot settle.** It goes back to `plan`. When only
+  running code can settle it, the first task is a spike that returns the
+  decision, run as `coder-complex`, and you finish the sketch before the
+  build task gets its role. Hand an unsettled design to a coder as a build
+  task and the review rounds do the planning.
 
 A good sketch lowers complexity. Split a complex task along a natural seam,
 not just to reach a cheaper role. You choose by these signs alone, never by
 which models the role file has: a coder role the owner left out runs as the
 next one above it, and `delegate` resolves that.
 
+The role belongs to the task, not to the session. A later task may go to a
+session that is already open when it needs what that session learned. It
+keeps its own role in the task file, with the session it ran in, so the
+record still shows what the task was. A task that needs none of it, such as
+a version stamp or documentation with given wording at the end of a
+feature, goes to a fresh coder in its own role.
+
 Write the brief per `references/brief.md`, spawn through `delegate`, and
-record role, harness, model and agent id. Coders commit to their own worktree
-branch when parallel and to the feature branch when sequential; they never
-push.
+record the role, the sign that decided it, harness, model and agent id.
+Coders commit to their own worktree branch when parallel and to the feature
+branch when sequential; they never push.
 
 ### 5. Review
 

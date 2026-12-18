@@ -44,8 +44,8 @@ what changed, and how you proved it. Subjects follow the repository's style:
 ## Code sketches
 <see below>
 
-## Invariants (stateful or migration work)
-- <invariant> — test: <test name that pins it>
+## Must never happen
+- <what must never happen> — ruled out by: <the type or shape> | test: <test name that pins it>
 
 ## Tests to write first
 <test names, what each asserts, where they live, and why each fails before the change.
@@ -94,9 +94,22 @@ them yourself when there is no plan file. What a sketch contains and how it
 is marked (binding, illustrative, new) is in `../../plan/references/sketches.md`,
 the one copy of those rules.
 
+A sketch you write yourself, in a brief or in a fix message, has passed no
+gate and no review. Before you send it, mark what it claims about a library,
+the platform or the running code as checked or unchecked
+(`../../plan/references/sketches.md`, "Claims"), and check wording you give
+the coder to paste against the code.
+
 ## Fix message
 
 Sent to the same coder (`delegate`, "Follow-ups go to the same delegate"). It
 lists each finding by id with severity, `file:line`, what is wrong and what
 correct looks like, and says: fix these and nothing else, commit, and report
 the new head SHA and how each fix was proved.
+
+Say for each finding whether it is one case of a class: the same mistake at
+other sites, the same assumption in other tests. If it is, the fix is the
+class. The coder searches for every case, fixes them through one function or
+helper, and adds a test or guard that fails on the next one. A fix for the
+named site alone brings the finding back in the next round under a new line
+number.

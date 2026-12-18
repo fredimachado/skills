@@ -8,14 +8,33 @@ result behaves as planned and review is a comparison rather than a
 discovery. A sketch contains, in the project's language and with its real
 identifiers:
 
-- the data shapes and types, first
+- the data shapes and types, first. Where a thing moves through states (an
+  operation, a job, a record a later step resumes), the shape has one
+  variant per state, and the transitions are the only functions that change
+  it, so a combination that must not exist cannot be written
 - the signatures of the functions and methods to add or change
-- what else the change must reach: the callers, tests, fixtures, config and
-  exports that use what it changes
-- the control flow of anything not obvious, including parsing and error
-  handling at boundaries
+- what else the change must reach: the callers, tests, fixtures, config,
+  exports and docs that use what it changes. Find them by searching, and
+  write the search and its hits in the sketch: every use of a changed
+  symbol, and every test or scenario that matches text the change rewords.
+  Name the sibling of each path you change (the other backend, the other
+  client, a second constructor) and say whether it changes too
+- the control flow of anything not obvious
+- every boundary. For each input from outside (a response, a command's
+  output, a file, a flag): what is accepted, and what happens to a missing,
+  null, mistyped, extra or differently cased member and to a status nobody
+  expected. For each call that leaves the process: its deadline, and what
+  happens when it fails or its cleanup fails
+- what must never happen, one line each: a delete or overwrite of
+  something the code does not own, a state where only half of a pair is
+  set, a way around a new check, two messages competing for one place. For
+  each line, change the data shape first so the case cannot be written. A
+  test pins only what the shape cannot rule out, and the line says which of
+  the two settles it
 - a pointer to the existing code to imitate (`path:line`)
-- the test cases to write before the implementation
+- the test cases to write before the implementation: one for each new
+  branch and each refusal, and for a fake, what it must reject because the
+  real service rejects it
 
 Mark types, signatures and observable behavior **binding**, function bodies
 **illustrative**, and symbols the plan introduces **new**. Stop short of a
@@ -26,6 +45,31 @@ Sketches follow the coding standards: the failing test comes first; the data
 shape is settled before the logic; outside data is parsed once at the
 boundary; a requirement the current design cannot hold gets a redesign in
 slices, not a patch onto the old shape.
+
+**Ask, do not re-derive.** Where the change must agree with how another
+program reads something (a compiler, a container engine, a shell, an HTTP
+client), the sketch names how the code asks that program: its parser, its
+resolved-config or inspect output, its own error type. A sketch that
+re-derives the answer by matching text, or with a parser of its own, is
+wrong on the inputs nobody listed. If the program cannot be asked, that is
+an unchecked claim.
+
+## Claims
+
+A sketch rests on claims that reading the repository does not settle: what
+a library, a command, the platform or an outside service does, how the code
+behaves when it runs, and for a fix, the cause. Mark each one **checked**,
+with the command or `path:line` and what it showed, or **unchecked**, with
+its check as the first step of the slice.
+
+- A checked claim names the version and the environment it was checked on.
+  If CI or the user's machine runs another one, the claim is unchecked
+  there.
+- Wording handed over to be pasted (docs, help text, messages, a lesson) is
+  a claim. Each statement of fact in it names the `path:line` that makes it
+  true.
+- This holds for every sketch: in a plan file, in a brief written without
+  one, and in a fix message.
 
 ## Slicing
 
@@ -44,7 +88,8 @@ Say which slices depend on which. Slices that touch the same files run in
 order.
 
 **Stateful work** (paths, migration, merge, shared state, crash recovery):
-list the invariants, and give each one test in the same slice.
+the list of what must never happen also covers each step interrupted or run
+twice, and each line is settled in the same slice.
 
 ## Verification in the real application
 
