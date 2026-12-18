@@ -33,11 +33,15 @@ Read <absolute path to plan/references/sketches.md> and follow it.
    redesign, delivered in slices.
 3. What is deleted or simplified before anything is added.
 4. For each slice: data shapes and types; signatures to add or change;
-   what else the slice must reach (the callers, tests, fixtures, config and
-   exports that use what it changes, found by a search);
-   control flow that is not obvious, and parsing at boundaries; tests to
-   write first (name, what each asserts, why it fails before the change);
-   invariants with one test each (stateful or migration work); a `path:line`
+   what else the slice must reach (the callers, tests, fixtures, config,
+   exports and docs that use what it changes, with the search that found
+   them and the sibling paths it leaves alone);
+   control flow that is not obvious; boundaries (what each outside input
+   may hold and what happens otherwise, the deadline of each outside call
+   and what happens when it fails); tests to write first (name, what each
+   asserts, why it fails before the change, one for each new branch and
+   each refusal); what must never happen, each ruled out by the data shape
+   or else pinned by one test; a `path:line`
    to imitate; how the behavior will be seen working in the real
    application, and for a fix the reproduction that shows the failure today;
    for migrations, compatibility and recovery at each step.
@@ -50,8 +54,10 @@ Read <absolute path to plan/references/sketches.md> and follow it.
    you can: run it, or read the installed version's source or docs. Mark it
    **checked**, with the command or `path:line` and what it showed, or
    **unchecked**, with the slice that checks it. That slice starts with the
-   check and tells the coder to stop and report if it fails. Write "none"
-   only when the plan rests on no such claim.
+   check and tells the coder to stop and report if it fails. A checked
+   claim names the version and environment it was checked on. Wording the
+   plan gives to be pasted is a claim too. Write "none" only when the plan
+   rests on no such claim.
 
 Mark types, signatures and observable behavior **binding**, bodies
 **illustrative**, and every symbol the plan introduces **new**. Every path

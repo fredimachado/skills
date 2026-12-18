@@ -103,7 +103,8 @@ especially:
   hold it.
 - **Idempotency and single writer**: must-fix when the change touches
   migration, shared state or crash recovery; otherwise should-fix.
-- **Invariants**: each listed invariant has its test, and it passes.
+- **Invariants**: each listed invariant is ruled out by the data shape or
+  has its test, and the test passes.
 - **Scale**: judged against the expected load in the brief. A
   check-then-write race, the same work done by every process, a list or
   memory that only grows, a query per item, state kept per process that must

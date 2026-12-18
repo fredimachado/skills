@@ -72,12 +72,17 @@ task file links it there.
 4. For each slice, in this order:
    - data shapes and types
    - signatures of functions to add or change
-   - what else the slice must reach: the callers, tests, fixtures, config
-     and exports that use what it changes, found by a search
-   - control flow that is not obvious, and parsing at boundaries
+   - what else the slice must reach: the callers, tests, fixtures, config,
+     exports and docs that use what it changes, with the search that found
+     them and the sibling paths it leaves alone
+   - control flow that is not obvious
+   - boundaries: what each outside input may hold and what happens when it
+     holds something else; the deadline of each outside call and what
+     happens when it fails
    - tests to write first: name, what each asserts, and why it fails before
-     the change
-   - invariants with one test each (stateful or migration work)
+     the change; one for each new branch and each refusal
+   - what must never happen, each ruled out by the data shape or, where
+     the shape cannot do it, pinned by one test
    - a `path:line` in the existing code to imitate
    - how the behavior will be seen working in the real application; for a
      fix, the reproduction that shows the failure today
@@ -90,7 +95,9 @@ task file links it there.
    the code behaves when it runs, and for a fix, the cause. Each is marked
    **checked**, with the command or `path:line` and what it showed, or
    **unchecked**, with the slice that checks it. That slice starts with the
-   check and tells the coder to stop and report if it fails.
+   check and tells the coder to stop and report if it fails. What counts as
+   checked, and why pasted wording is a claim: `references/sketches.md`,
+   "Claims".
 
 Sketches and slicing follow `references/sketches.md`.
 
@@ -113,8 +120,16 @@ Run by the caller, never by the planner. Accept the plan only if:
   Check each with a search (`git grep`, a file search), not by reading or
   from memory, and list what you searched.
 - every claim under item 7 is marked. A checked one names its command or
-  `path:line` and what it showed. An unchecked one names a slice, and that
-  slice starts with the check.
+  `path:line`, what it showed, and the version and environment it ran on.
+  An unchecked one names a slice, and that slice starts with the check.
+- each slice shows the search behind its reach, lists what must never
+  happen, and says what each outside input may hold.
+- each line under what must never happen says whether the data shape rules
+  it out or a test pins it. A test where the shape could rule it out fails
+  the gate.
+- no slice matches text or parses by hand what another program defines,
+  unless an unchecked claim covers it (`references/sketches.md`, "Ask, do
+  not re-derive").
 
 Record the gate result line by line.
 

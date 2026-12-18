@@ -41,9 +41,15 @@ The steps:
 4. **Delegate.** It picks one of four coder roles for each task, by signs it can check:
    `coder-mechanical` when the sketch is nearly the change itself, `coder-simple` when
    the sketch settles the design and the task follows an existing pattern,
-   `coder-moderate` when the coder still makes local choices across several modules, and
-   `coder-complex` for concurrency, migrations and other hard cases. In doubt it takes
-   the higher role. You can give each role its own model, or fewer: see
+   `coder-moderate` when the coder still makes local choices, and `coder-complex` for
+   concurrency, migrations, checks that refuse or guard, and other hard cases. The
+   signs are what the task leaves the coder to decide and what a miss would cost, not
+   how many files it touches. In doubt it takes the higher role, and it writes the sign
+   that decided the role into the task file. A cause nobody has seen, or a design the
+   sketch cannot settle, is not handed over as a build task: the first becomes an
+   investigation, the second goes back to `plan` or becomes a spike. A task keeps its
+   own role even when it runs in a session opened for a harder one. You can give each
+   role its own model, or fewer: see
    [delegate](delegate.md). A coder also fixes the callers, tests and fixtures its change
    breaks, and reports them. When other callers reach the fault it is fixing through
    the same function, it fixes that function once instead of the one caller the task
@@ -56,7 +62,9 @@ The steps:
 5. **Review.** It runs the checks itself, confirms the new tests fail without the change,
    drives the application, then calls `review-loop`. It tells the reviewer what load the
    code is expected to carry, as recorded in the task file.
-6. **Fix.** Fixes go back to the coder that wrote the code. The loop has hard caps. If the
+6. **Fix.** Fixes go back to the coder that wrote the code. When a finding is one case
+   of a class, the fix covers the class: every case, through one function, with a test
+   that fails on the next one. The loop has hard caps. If the
    same finding stays open for two rounds, it stops patching and rethinks the design
    or moves the task one coder role up.
    A coder's configured usage-quota fallback takes over its worktree and later fixes.
